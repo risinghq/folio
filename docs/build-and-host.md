@@ -30,10 +30,10 @@ accent, and every page links it as its tab icon.
 With a [`logo`](options.md), the logo replaces the accent square in the header
 and on the cards, and `favicon.svg` is a copy of it. The build also draws
 `favicon.ico` at 32 pixels and `apple-touch-icon.png` at 180, with the logo
-centred on a transparent square. The header shows the logo as it is. A logo
-that changes colour with `prefers-color-scheme` follows the reader's system
-setting, not the site's light and dark switch. The ICO, the PNG and the cards
-draw the logo with its styles outside any media query.
+centred on a transparent square. The header shows the logo as it is. A logo that
+changes colour with `prefers-color-scheme` follows the reader's system setting,
+not the site's light and dark switch. The ICO, the PNG and the cards draw the
+logo with its styles outside any media query.
 
 A Vite project with its own `public/favicon.svg`, `favicon.ico` or
 `apple-touch-icon.png` keeps that file instead.
