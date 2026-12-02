@@ -90,6 +90,36 @@ describe("a site with an address", () => {
     ]);
   }, 60_000);
 
+  it("dates each page in the sitemap and its footer by its last commit", () => {
+    const xml = readFileSync(join(outDir, "sitemap.xml"), "utf8");
+    const dates = [...xml.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)];
+    expect(dates.map((date) => date[1])).toEqual(
+      sitemapUrls(outDir).map(() => expect.stringMatching(/^\d{4}-\d\d-\d\d$/)),
+    );
+    const page = readFileSync(
+      join(outDir, "docs/getting-started/index.html"),
+      "utf8",
+    );
+    const time = /<time datetime="([^"]+)">/.exec(page)?.[1];
+    expect(xml).toContain(
+      `<loc>${origin}/site/docs/getting-started</loc><lastmod>${time}</lastmod>`,
+    );
+  });
+
+  it("asks a chat about the page by its markdown address", () => {
+    const document = new JSDOM(
+      readFileSync(join(outDir, "docs/getting-started/index.html"), "utf8"),
+    ).window.document;
+    const asks = [...document.querySelectorAll(".doc-source a[target]")].map(
+      (a) => new URL(a.getAttribute("href") ?? ""),
+    );
+    expect(asks.map((url) => url.host)).toEqual(["chatgpt.com", "claude.ai"]);
+    for (const url of asks)
+      expect(url.searchParams.get("q")).toBe(
+        `Read ${origin}/site/docs/getting-started.md, I want to ask questions about it.`,
+      );
+  });
+
   it("gives each listed page itself as canonical and a card that exists", () => {
     for (const url of sitemapUrls(outDir)) {
       const tags = head(servedFile(outDir, url, base));

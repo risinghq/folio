@@ -231,6 +231,16 @@ describe("the dev server", () => {
     expect(parse(await response.text()).meta.title).toBe("Getting started");
   });
 
+  it("serves the search index the header links to", async () => {
+    const html = await (
+      await fetch(`${origin}/site/docs/guide/writing`)
+    ).text();
+    expect(html).toContain('data-search="/site/search.json"');
+    const response = await fetch(`${origin}/site/search.json`);
+    expect(response.headers.get("content-type")).toMatch(/^application\/json/);
+    expect((await response.json()).documentCount).toBeGreaterThan(3);
+  });
+
   it("serves a page in a folder as HTML and as markdown", async () => {
     const html = await fetch(`${origin}/site/docs/guide/writing`);
     expect(html.status).toBe(200);

@@ -50,6 +50,9 @@
 .copy-page:hover {
   color: var(--text);
 }
+.doc-updated {
+  margin: 12px 0 0;
+}
 
 @media (max-width: 1180px) {
   .doc-layout {

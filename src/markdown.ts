@@ -7,7 +7,7 @@ import {
   type Tokens,
 } from "marked";
 
-import { highlight } from "./highlight.ts";
+import { fenceLanguage, highlightFence } from "./code.ts";
 import type { PageEntry } from "./manual.ts";
 
 export interface Heading {
@@ -117,7 +117,6 @@ function callout(kind: string, label: string, inner: string): string {
   const title = label || escapeHtml(calloutTitles[kind] ?? "");
   if (kind === "details")
     return `<details class="callout" data-kind="details"><summary>${title || "Details"}</summary>${inner}</details>\n`;
-  if (kind === "code-group") return `<div class="code-group">${inner}</div>\n`;
   return `<div class="callout" data-kind="${kind}" role="note"><p class="callout-title">${title}</p>${inner}</div>\n`;
 }
 
@@ -130,39 +129,50 @@ interface ContainerToken extends Tokens.Generic {
 /**
  * A VitePress container: `::: kind label`, its markdown, then `:::`. A
  * container holding another opens and closes with a longer run of colons.
+ * `codeGroup` renders a `::: code-group` from its blocks.
  */
-const container: TokenizerAndRendererExtension = {
-  name: "container",
-  level: "block",
-  start: (src) => /^:{3,}/m.exec(src)?.index,
-  tokenizer(src) {
-    const match =
-      /^(:{3,})[ \t]*([a-z-]+)[ \t]*(.*)\n((?:[\s\S]*?\n)?)\1[ \t]*(?:\n+|$)/.exec(
-        src,
+function containerExtension(
+  codeGroup: (tokens: Token[]) => string,
+): TokenizerAndRendererExtension {
+  return {
+    name: "container",
+    level: "block",
+    // marked passes `src` without its first character, so `^` would match
+    // the colons after an opening backtick, as in `::: tip`.
+    start: (src) => {
+      const index = /\n:{3,}/.exec(src)?.index;
+      return index === undefined ? undefined : index + 1;
+    },
+    tokenizer(src) {
+      const match =
+        /^(:{3,})[ \t]*([a-z-]+)[ \t]*(.*)\n((?:[\s\S]*?\n)?)\1[ \t]*(?:\n+|$)/.exec(
+          src,
+        );
+      const kind = match?.[2] ?? "";
+      if (
+        !match ||
+        !(kind in calloutTitles || kind === "details" || kind === "code-group")
+      )
+        return undefined;
+      return {
+        type: "container",
+        raw: match[0],
+        kind,
+        label: this.lexer.inlineTokens((match[3] ?? "").trim()),
+        tokens: this.lexer.blockTokens(match[4] ?? ""),
+      };
+    },
+    renderer(token) {
+      const { kind, label, tokens } = token as ContainerToken;
+      if (kind === "code-group") return codeGroup(tokens);
+      return callout(
+        kind,
+        this.parser.parseInline(label),
+        this.parser.parse(tokens),
       );
-    const kind = match?.[2] ?? "";
-    if (
-      !match ||
-      !(kind in calloutTitles || kind === "details" || kind === "code-group")
-    )
-      return undefined;
-    return {
-      type: "container",
-      raw: match[0],
-      kind,
-      label: this.lexer.inlineTokens((match[3] ?? "").trim()),
-      tokens: this.lexer.blockTokens(match[4] ?? ""),
-    };
-  },
-  renderer(token) {
-    const { kind, label, tokens } = token as ContainerToken;
-    return callout(
-      kind,
-      this.parser.parseInline(label),
-      this.parser.parse(tokens),
-    );
-  },
-};
+    },
+  };
+}
 
 const alertMarker = /^\[!(note|tip|important|warning|caution)\][ \t]*(?:\n|$)/i;
 
@@ -238,42 +248,60 @@ export function rewriteHref(
   return href;
 }
 
-export function renderPage(
+/** A code block's label: its `[file]`, or else its language. */
+function codeLabel(info: string | undefined): string {
+  return /\[([^\]]+)\]/.exec(info ?? "")?.[1] ?? fenceLanguage(info);
+}
+
+/**
+ * Renders a page. Highlighting is the one async step: the page's fences are
+ * highlighted together, each grammar loading once, before the synchronous
+ * parse places them.
+ */
+export async function renderPage(
   markdown: string,
   context: RenderContext,
-): RenderedPage {
+): Promise<RenderedPage> {
   const ids = new WeakMap<Tokens.Heading, string>();
+  const highlighted = new WeakMap<Tokens.Code, string>();
+  const alerts = new WeakMap<Tokens.Blockquote, string>();
   const headings: Heading[] = [];
   const islands: string[] = [];
   const files: string[] = [];
   let title = "";
   let summary = "";
+  let groups = 0;
+
+  function codeFigure(token: Tokens.Code): string {
+    const html = highlighted.get(token);
+    if (html === undefined)
+      throw new Error("folio: a code block was not highlighted");
+    return `<figure class="code"><figcaption><span>${escapeHtml(codeLabel(token.lang))}</span><button class="copy" type="button">Copy</button></figcaption>${html}</figure>`;
+  }
+
+  /** Radio tabs: `input:checked + label + figure` shows a block with no script. */
+  function codeGroup(tokens: Token[]): string {
+    const name = `code-group-${++groups}`;
+    const tabs = tokens
+      .filter((token): token is Tokens.Code => token.type === "code")
+      .map((token, index) => {
+        const id = `${name}-${index}`;
+        return `<input type="radio" name="${name}" id="${id}"${index === 0 ? " checked" : ""}><label for="${id}">${escapeHtml(codeLabel(token.lang))}</label>${codeFigure(token)}`;
+      });
+    return `<div class="code-group">${tabs.join("")}</div>\n`;
+  }
 
   const marked: Marked = new Marked({
-    extensions: [container],
+    extensions: [containerExtension(codeGroup)],
     renderer: {
-      code({ text, lang }: Tokens.Code) {
-        // VitePress info strings add `{1,3}`, `:line-numbers` and a `[file]` label.
-        const language = /^[\w+#-]+/.exec(lang ?? "")?.[0] ?? "text";
-        const label = /\[([^\]]+)\]/.exec(lang ?? "")?.[1] ?? language;
-        return `<figure class="code"><figcaption><span>${escapeHtml(label)}</span><button class="copy" type="button">Copy</button></figcaption>${highlight(text, language)}</figure>\n`;
+      code(token: Tokens.Code) {
+        return `${codeFigure(token)}\n`;
       },
-      blockquote({ tokens }: Tokens.Blockquote): string {
-        const first = tokens[0];
-        const alert =
-          first?.type === "paragraph" ? alertMarker.exec(first.raw) : null;
-        if (!first || !alert)
-          return `<blockquote>\n${this.parser.parse(tokens)}</blockquote>\n`;
-        const rest = first.raw.slice(alert[0].length);
-        const body: Token[] = [
-          ...(rest.trim() ? marked.lexer(rest) : []),
-          ...tokens.slice(1),
-        ];
-        return callout(
-          (alert[1] ?? "").toLowerCase(),
-          "",
-          this.parser.parse(body),
-        );
+      blockquote(token: Tokens.Blockquote): string {
+        const kind = alerts.get(token);
+        const inner = this.parser.parse(token.tokens);
+        if (!kind) return `<blockquote>\n${inner}</blockquote>\n`;
+        return callout(kind, "", inner);
       },
       html({ text }: Tokens.HTML | Tokens.Tag) {
         const island = islandComment.exec(text.trim())?.[1];
@@ -374,6 +402,31 @@ export function renderPage(
     if (heading.depth <= 3)
       headings.push({ id, title: plain(heading.text), depth: heading.depth });
   }
+
+  // A GitHub alert's marker shares a paragraph with its first line, so the
+  // rest is lexed again here, before its code blocks are collected.
+  const fences: Tokens.Code[] = [];
+  marked.walkTokens(tokens, (token) => {
+    if (token.type === "blockquote") {
+      const quote = token as Tokens.Blockquote;
+      const first = quote.tokens[0];
+      const alert =
+        first?.type === "paragraph" ? alertMarker.exec(first.raw) : null;
+      if (!first || !alert) return;
+      const rest = first.raw.slice(alert[0].length);
+      quote.tokens = [
+        ...(rest.trim() ? marked.lexer(rest) : []),
+        ...quote.tokens.slice(1),
+      ];
+      alerts.set(quote, (alert[1] ?? "").toLowerCase());
+    }
+    if (token.type === "code") fences.push(token as Tokens.Code);
+  });
+  await Promise.all(
+    fences.map(async (fence) => {
+      highlighted.set(fence, await highlightFence(fence.text, fence.lang));
+    }),
+  );
 
   const html = marked.parser(tokens);
   return {

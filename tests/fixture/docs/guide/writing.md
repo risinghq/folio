@@ -25,3 +25,14 @@ export default {};
 ```
 
 ![The fixture](../images/shot.svg)
+
+::: code-group
+```sh [npm]
+npm i folio
+```
+
+```js [diff.js]
+old(); // [!code --]
+next(); // [!code ++]
+```
+:::

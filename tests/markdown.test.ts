@@ -18,7 +18,7 @@ const context = {
     `https://github.com/o/r/blob/master/docs/${file}`,
   fileUrl: (file: string) => `/base/docs/${file}`,
 };
-const page = renderPage(markdown, context);
+const page = await renderPage(markdown, context);
 
 describe("renderPage", () => {
   it("takes the title and summary from the page and leaves h1 out of the body", () => {
@@ -59,8 +59,8 @@ describe("renderPage", () => {
     );
   });
 
-  it("serves a docs folder image and leaves a remote one alone", () => {
-    const shown = renderPage(
+  it("serves a docs folder image and leaves a remote one alone", async () => {
+    const shown = await renderPage(
       "# T\n\n![Shot](./images/shot.png) ![Badge](https://x.dev/b.svg)",
       context,
     );
@@ -71,39 +71,148 @@ describe("renderPage", () => {
     expect(shown.html).toContain('src="https://x.dev/b.svg"');
   });
 
-  it("turns a paragraph of links into buttons only on the home page", () => {
+  it("turns a paragraph of links into buttons only on the home page", async () => {
     const source = "# T\n\n[Start](getting-started.md)\n[Repo](https://x.dev)";
-    const home = renderPage(source, { ...context, actions: true });
+    const home = await renderPage(source, { ...context, actions: true });
     expect(home.html).toContain(
       '<p class="actions"><a class="btn btn-primary" href="/base/docs/getting-started">Start</a>',
     );
     expect(home.html).toContain(
       '<a class="btn btn-ghost" href="https://x.dev" rel="noreferrer">Repo</a>',
     );
-    expect(renderPage(source, context).html).not.toContain("btn");
+    expect((await renderPage(source, context)).html).not.toContain("btn");
   });
 });
 
-describe("a page in a folder", () => {
-  const nested = renderPage(
-    readFileSync(
-      new URL("fixture/docs/guide/writing.md", import.meta.url),
-      "utf8",
-    ),
-    {
-      ...context,
-      pages: [
-        ...context.pages,
-        { slug: "guide/writing", title: "Writing pages" },
-      ],
-      sourceUrl: (file: string) => `source:${file}`,
-      slug: "guide/writing",
-    },
-  );
-  const hrefs = [...nested.html.matchAll(/href="([^"]+)"/g)].map(
-    (match) => match[1],
-  );
+describe("code blocks", () => {
+  const lines = (html: string) =>
+    [...html.matchAll(/<span class="line([^"]*)">/g)].map((match) =>
+      (match[1] ?? "").trim(),
+    );
 
+  it("highlights a language outside the browser highlighter's four", async () => {
+    const { html } = await renderPage(
+      "# T\n\n```python\ndef f():\n    return 1\n```",
+      context,
+    );
+    expect(html).toContain("<span>python</span>");
+    expect(html).toMatch(/style="color:var\(--code-keyword\)">def</);
+  });
+
+  it("renders an unknown language as plain text", async () => {
+    const { html } = await renderPage("# T\n\n```nope\na < b\n```", context);
+    expect(html).toContain("<span>nope</span>");
+    expect(html).toContain("a &#x3C; b");
+  });
+
+  it("marks the lines a {1,3} range names", async () => {
+    const { html } = await renderPage(
+      "# T\n\n```ts{1,3} [a.ts]\nconst a = 1;\nconst b = 2;\nconst c = 3;\n```",
+      context,
+    );
+    expect(html).toContain("<span>a.ts</span>");
+    expect(lines(html)).toEqual(["highlighted", "", "highlighted"]);
+  });
+
+  it("marks diff and focus comments and drops the comments", async () => {
+    const { html } = await renderPage(
+      [
+        "# T",
+        "",
+        "```js",
+        "old(); // [!code --]",
+        "next(); // [!code ++]",
+        "keep(); // [!code focus]",
+        "```",
+      ].join("\n"),
+      context,
+    );
+    expect(lines(html)).toEqual(["diff remove", "diff add", "focused"]);
+    expect(html).not.toContain("[!code");
+  });
+
+  it("keeps an empty line's height", async () => {
+    const { html } = await renderPage("# T\n\n```ts\na\n\nb\n```", context);
+    expect(html).toContain('<span class="line"><wbr></span>');
+  });
+
+  it("turns a code group into radio tabs with the first checked", async () => {
+    const { html } = await renderPage(
+      [
+        "# T",
+        "",
+        "::: code-group",
+        "```sh [npm]",
+        "npm i folio",
+        "```",
+        "",
+        "```sh [bun]",
+        "bun add folio",
+        "```",
+        ":::",
+        "",
+        "::: code-group",
+        "```sh [pnpm]",
+        "pnpm add folio",
+        "```",
+        ":::",
+      ].join("\n"),
+      context,
+    );
+    const tabs = [
+      ...html.matchAll(
+        /<input type="radio" name="([\w-]+)" id="([\w-]+)"( checked)?><label for="\2">([^<]+)<\/label><figure class="code">/g,
+      ),
+    ].map((match) => [match[1], match[3] ? "checked" : "", match[4]]);
+    expect(tabs).toEqual([
+      ["code-group-1", "checked", "npm"],
+      ["code-group-1", "", "bun"],
+      ["code-group-2", "checked", "pnpm"],
+    ]);
+    expect(html).not.toContain(":::");
+  });
+
+  it("keeps a container shown inside a longer fence as code", async () => {
+    const { html } = await renderPage(
+      "# T\n\n`::: code-group` shows tabs.\n\n````md\n::: code-group\n\n```sh\nnpm i\n```\n\n:::\n````\n\nAfter.",
+      context,
+    );
+    expect(html).toContain("<p><code>::: code-group</code> shows tabs.</p>");
+    expect(html).not.toContain('class="code-group"');
+    expect(html.match(/<figure class="code">/g)).toHaveLength(1);
+    expect(html).toContain("<p>After.</p>");
+  });
+
+  it("highlights code inside an alert", async () => {
+    const { html } = await renderPage(
+      "# T\n\n> [!TIP]\n> Run:\n>\n> ```sh\n> bun add folio\n> ```",
+      context,
+    );
+    expect(html).toContain('data-kind="tip"');
+    expect(html).toContain('<figure class="code">');
+  });
+});
+
+const nested = await renderPage(
+  readFileSync(
+    new URL("fixture/docs/guide/writing.md", import.meta.url),
+    "utf8",
+  ),
+  {
+    ...context,
+    pages: [
+      ...context.pages,
+      { slug: "guide/writing", title: "Writing pages" },
+    ],
+    sourceUrl: (file: string) => `source:${file}`,
+    slug: "guide/writing",
+  },
+);
+const hrefs = [...nested.html.matchAll(/href="([^"]+)"/g)].map(
+  (match) => match[1],
+);
+
+describe("a page in a folder", () => {
   it("takes its title and summary from frontmatter and does not show it", () => {
     expect(nested.title).toBe("Writing pages");
     expect(nested.summary).toBe(
@@ -140,8 +249,8 @@ describe("a page in a folder", () => {
     expect(nested.html).toContain("export");
   });
 
-  it("renders a container's title as inline markdown", () => {
-    const { html } = renderPage(
+  it("renders a container's title as inline markdown", async () => {
+    const { html } = await renderPage(
       "# T\n\n::: tip `skipLibCheck` & *more*\nBody.\n:::",
       context,
     );
@@ -149,14 +258,17 @@ describe("a page in a folder", () => {
     expect(title).toBe("<code>skipLibCheck</code> &amp; <em>more</em>");
   });
 
-  it("leaves an unknown container as text", () => {
-    const { html } = renderPage("# T\n\n::: unknown\nBody.\n:::", context);
+  it("leaves an unknown container as text", async () => {
+    const { html } = await renderPage(
+      "# T\n\n::: unknown\nBody.\n:::",
+      context,
+    );
     expect(html).not.toContain("callout");
     expect(html).toContain("Body.");
   });
 
-  it("prefers the page's heading to a frontmatter title", () => {
-    const { title, summary } = renderPage(
+  it("prefers the page's heading to a frontmatter title", async () => {
+    const { title, summary } = await renderPage(
       "---\ntitle: Meta\n---\n\n# Heading\n\nText.",
       context,
     );

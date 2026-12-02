@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import { imageSize } from "image-size";
 
+import { commitDates } from "./checkout.ts";
 import type { Routes } from "./layout.ts";
 import { readManual, type PageEntry } from "./manual.ts";
 import { renderPage, type RenderedPage } from "./markdown.ts";
@@ -19,6 +20,8 @@ export interface Site {
   homeSource?: string;
   /** Every docs folder file a page or the home page shows. */
   files: string[];
+  /** The date, `YYYY-MM-DD`, each docs folder file was last committed. */
+  updated: Map<string, string>;
 }
 
 async function readOptional(path: string): Promise<string | undefined> {
@@ -75,20 +78,22 @@ export async function loadSite(
   const sourceMap = new Map(
     pages.map((page, i) => [page.slug, sources[i] ?? ""]),
   );
-  const rendered = new Map<string, RenderedPage>(
-    pages.map((page) => [
-      page.slug,
+  const renders = await Promise.all(
+    pages.map((page) =>
       renderPage(sourceMap.get(page.slug) ?? "", {
         ...context,
         slug: page.slug,
       }),
-    ]),
+    ),
+  );
+  const rendered = new Map<string, RenderedPage>(
+    pages.map((page, i) => [page.slug, renders[i] as RenderedPage]),
   );
   const homeSource = await readOptional(join(dir, "index.md"));
   const home =
     homeSource === undefined
       ? undefined
-      : renderPage(homeSource, { ...context, actions: true });
+      : await renderPage(homeSource, { ...context, actions: true });
   const files = [
     ...new Set(
       [...rendered.values(), ...(home ? [home] : [])].flatMap(
@@ -96,5 +101,13 @@ export async function loadSite(
       ),
     ),
   ];
-  return { pages, rendered, sources: sourceMap, home, homeSource, files };
+  return {
+    pages,
+    rendered,
+    sources: sourceMap,
+    home,
+    homeSource,
+    files,
+    updated: commitDates(dir),
+  };
 }
