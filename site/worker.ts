@@ -1,4 +1,5 @@
 import { markdownPath, prefersMarkdown } from "../src/negotiate.ts";
+import { base } from "./base.ts";
 
 interface Env {
   ASSETS: { fetch: (request: Request | URL | string) => Promise<Response> };
@@ -26,7 +27,7 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     const markdown = prefersMarkdown(request.headers.get("Accept"))
-      ? markdownPath(url.pathname)
+      ? markdownPath(url.pathname, base)
       : undefined;
     if (markdown) {
       const response = await env.ASSETS.fetch(new URL(markdown, url));

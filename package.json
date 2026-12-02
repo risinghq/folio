@@ -2,7 +2,7 @@
   "name": "@risinghq/folio",
   "version": "0.0.1",
   "description": "A documentation site from a repository's docs folder, built with Vite and Solid.",
-  "homepage": "https://folio.rising.sh",
+  "homepage": "https://opensource.rising.sh/folio/",
   "license": "MIT",
   "repository": {
     "type": "git",

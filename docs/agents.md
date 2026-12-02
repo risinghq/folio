@@ -4,14 +4,14 @@ The build writes every page a second time as Markdown, for AI agents and other
 tools that read text:
 
 ```sh
-curl https://folio.rising.sh/docs/options.md
+curl https://opensource.rising.sh/folio/docs/options.md
 ```
 
 ```markdown
 ---
 title: "Options"
 description: "Set options in the folio field of package.json:"
-url: "https://folio.rising.sh/docs/options"
+url: "https://opensource.rising.sh/folio/docs/options"
 ---
 
 # Options
@@ -46,7 +46,7 @@ An agent that sends `Accept: text/markdown` gets the Markdown from the page's
 own address. Claude Code and OpenCode send it:
 
 ```sh
-curl -H 'Accept: text/markdown' https://folio.rising.sh/docs/options
+curl -H 'Accept: text/markdown' https://opensource.rising.sh/folio/docs/options
 ```
 
 The answer carries `Content-Type: text/markdown` and `Vary: Accept`. A browser

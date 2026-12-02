@@ -16,11 +16,19 @@ The `site` folder builds this manual with folio's own source:
 
 ```sh
 bun run site          # serve it while editing
-bun run build:site    # build the package, then the site into site/dist
+bun run build:site    # build the package, then the site into site/dist/folio
 ```
 
 `.github/workflows/site.yml` builds the site on every pull request and deploys
-it to folio.rising.sh on a push to `master`.
+it to opensource.rising.sh/folio/ on a push to `master`.
+
+opensource.rising.sh hosts every risinghq package, each under its own path. The
+host belongs to the `rising-opensource` Worker, which serves the package index.
+`site/wrangler.jsonc` gives the `folio-site` Worker the route
+`opensource.rising.sh/folio*`, which takes precedence over that Worker's custom
+domain. `site/base.ts` holds the path; change it together with the route. The
+build writes the pages to `site/dist/folio/` and moves `_headers` to
+`site/dist/`, the only place Cloudflare reads it.
 
 ## Release
 

@@ -3,7 +3,7 @@
 folio builds a documentation site from a repository's `docs/` folder. Each
 manual page becomes static HTML, and a page can mount a Solid island for a live
 demo. Its own manual is built with it:
-[folio.rising.sh](https://folio.rising.sh).
+[opensource.rising.sh/folio](https://opensource.rising.sh/folio/).
 
 ![A folio page: the sidebar lists the manual, the article sits in the middle and the table of contents on the right.](docs/images/screenshot.png)
 
@@ -42,5 +42,5 @@ The title, version and GitHub link come from `package.json`.
 
 ## Links
 
-- [Manual](https://folio.rising.sh/docs/getting-started)
+- [Manual](https://opensource.rising.sh/folio/docs/getting-started)
 - [Development and releases](docs/development.md)

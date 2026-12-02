@@ -7,7 +7,14 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/", "/docs/*"],
+    "run_worker_first": ["/folio/", "/folio/docs/*"],
   },
-  "routes": [{ "pattern": "folio.rising.sh", "custom_domain": true }],
+  // opensource.rising.sh is the rising-opensource Worker's custom domain. A
+  // route on the same host takes precedence, so this path reaches this Worker.
+  "routes": [
+    {
+      "pattern": "opensource.rising.sh/folio*",
+      "zone_name": "rising.sh",
+    },
+  ],
 }
