@@ -133,6 +133,22 @@ describe("the built site in a browser", () => {
     expect(copied).toBe(served);
   });
 
+  it("searches the manual from the keyboard and opens a section", async () => {
+    await page.goto(`${url}docs/getting-started`);
+    await page.keyboard.press("/");
+    const input = page.locator(".search-dialog input");
+    await input.fill("dee");
+    const selected = page.locator(".search-results [aria-selected] a");
+    await expect(selected.getAttribute("href")).resolves.toBe(
+      `${new URL(url).pathname}docs/getting-started#deep`,
+    );
+    await input.press("Enter");
+    await expect.poll(() => page.evaluate(() => location.hash)).toBe("#deep");
+    await expect(page.locator(".search-dialog").isVisible()).resolves.toBe(
+      false,
+    );
+  });
+
   it("switches code tabs and copies a diff without its removed lines", async () => {
     await page
       .context()

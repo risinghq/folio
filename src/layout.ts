@@ -56,6 +56,8 @@ function shareImage(
 /** What a built page links to: Vite's script and style tags for the client entry. */
 export interface Assets {
   head: string;
+  /** The search index's address. None leaves the header without search. */
+  search?: string;
 }
 
 /** How a page presents itself to search engines and link previews. */
@@ -125,11 +127,18 @@ ${shell.body}
 
 const pageNumber = (index: number) => String(index + 1).padStart(2, "0");
 
+function searchButton(assets: Assets): string {
+  return assets.search
+    ? `<button class="search-button" type="button" data-search="${escapeHtml(assets.search)}" aria-keyshortcuts="/ Control+K" aria-label="Search the manual"><span class="search-icon" aria-hidden="true"></span><span class="search-label">Search</span><kbd aria-hidden="true">/</kbd></button>`
+    : "";
+}
+
 function header(
   options: ResolvedOptions,
   routes: Routes,
   pages: PageEntry[],
   inManual: boolean,
+  assets: Assets,
 ): string {
   const manual = `<a href="${routes.page(pages[0]?.slug ?? "")}"${inManual ? ' aria-current="true"' : ""}>Manual</a>`;
   const links = [
@@ -157,7 +166,7 @@ function header(
 <header class="site-header">
 <a class="brand" href="${routes.home}">${mark}${escapeHtml(options.title)}</a>${version}
 <nav class="site-nav" aria-label="Site">${manual}${links}</nav>
-<button class="theme-toggle" type="button" aria-label="Switch between light and dark"></button>
+${searchButton(assets)}<button class="theme-toggle" type="button" aria-label="Switch between light and dark"></button>
 </header>`;
 }
 
@@ -241,7 +250,7 @@ export function manualPage(input: ManualPageInput): string {
   const number = pageNumber(index);
   const first = routes.page(pages[0]?.slug ?? "");
   const markdown = routes.markdown(slug);
-  const body = `${header(options, routes, pages, true)}
+  const body = `${header(options, routes, pages, true, input.assets)}
 <div class="menu-bar"><button class="menu-button" type="button" aria-controls="sidebar" aria-expanded="false"><span class="menu-icon" aria-hidden="true"></span>Manual</button><span class="menu-crumb">/ ${number} ${escapeHtml(page.title)}</span></div>
 <div class="doc-layout">
 ${sidebar(pages, slug, routes)}
@@ -304,7 +313,7 @@ export function homePage(
   const main = home
     ? homeMain(home, options)
     : `<main id="content" class="not-found"><h1>${escapeHtml(options.title)}</h1><p><a href="${first}">Read the manual</a></p></main>`;
-  const body = `${header(options, routes, pages, false)}
+  const body = `${header(options, routes, pages, false, input.assets)}
 ${main}
 ${footer(options)}`;
   return document(
@@ -332,7 +341,7 @@ export function notFoundPage(input: HomePageInput): string {
         `<li><a href="${routes.page(page.slug)}">${escapeHtml(page.title)}</a></li>`,
     )
     .join("");
-  const body = `${header(options, routes, pages, false)}
+  const body = `${header(options, routes, pages, false, input.assets)}
 <main id="content" class="not-found"><h1>Page not found</h1><p>These pages exist:</p><ul>${items}</ul></main>
 ${footer(options)}`;
   return document(

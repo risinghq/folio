@@ -1,6 +1,8 @@
 import { render } from "@solidjs/web";
 import { createComponent, type Component } from "solid-js";
 
+import type { Search } from "./search.ts";
+
 /** Maps an island name to a loader of the module whose default export it mounts. */
 export type Islands = Record<string, () => Promise<{ default: Component }>>;
 
@@ -155,6 +157,43 @@ function setupScrollSpy(): void {
   update();
 }
 
+function typing(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable ||
+      target.closest("input, textarea, select") !== null)
+  );
+}
+
+/**
+ * Loads the search code and index on intent: a hover or focus on the button
+ * starts the fetch, so the dialog is usually ready by the click.
+ */
+function setupSearch(): void {
+  const button = document.querySelector<HTMLButtonElement>(".search-button");
+  const url = button?.dataset.search;
+  if (!button || !url) return;
+  let search: Promise<Search> | undefined;
+  const load = () => {
+    search ??= import("./search.ts").then((module) => module.createSearch(url));
+    // A failed load is tried again on the next intent.
+    search.catch(() => (search = undefined));
+    return search;
+  };
+  const open = async () => (await load()).open();
+  button.addEventListener("pointerenter", load);
+  button.addEventListener("focus", load);
+  button.addEventListener("click", () => void open());
+  document.addEventListener("keydown", (event) => {
+    const shortcut =
+      (event.key === "/" && !typing(event.target)) ||
+      (event.key.toLowerCase() === "k" && (event.ctrlKey || event.metaKey));
+    if (!shortcut || event.altKey || event.shiftKey) return;
+    event.preventDefault();
+    void open();
+  });
+}
+
 async function mount(el: HTMLElement, islands: Islands): Promise<void> {
   const name = el.dataset.island ?? "";
   const load = islands[name];
@@ -190,6 +229,7 @@ export function start(islands: Islands): void {
   setupTheme();
   setupMenu();
   setupPrefetch();
+  setupSearch();
   setupScrollSpy();
   setupIslands(islands);
 }

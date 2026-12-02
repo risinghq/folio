@@ -26,6 +26,7 @@ import {
   type PackageInfo,
   type ResolvedOptions,
 } from "./options.ts";
+import { searchFile, searchIndex } from "./search.ts";
 import { loadSite, type Site } from "./site.ts";
 
 const entryId = "virtual:folio/entry";
@@ -145,6 +146,9 @@ function speculationRules(base: string): string {
 function cacheHeaders(base: string, assetsDir: string): string {
   return `${base}${assetsDir}/*\n  Cache-Control: public, max-age=31536000, immutable\n`;
 }
+
+/** The dev server builds the search index on each request, so it has no hash. */
+const devSearchPath = (base: string) => `${base}search.json`;
 
 /** The home page and every manual page, for search engines. */
 function sitemap(routes: Routes, site: Site): string {
@@ -293,9 +297,14 @@ export function folio(input: FolioOptions = {}): Plugin {
       : undefined;
     const wanted = negotiated ?? (agentPath(path, config.base) ? path : null);
     const route = matchRoute(path, config.base);
-    if (!route && !wanted) return null;
+    const search = path === devSearchPath(config.base);
+    if (!route && !wanted && !search) return null;
     const routes = routesFor(config.base, options.url);
     const site = await loadSite(config.root, options, routes);
+    if (search) {
+      const type = "application/json; charset=utf-8";
+      return { status: 200, type, body: searchIndex(site, routes) };
+    }
     if (wanted) {
       const file = agentFiles(site, options, routes).find(
         (agent) => `${routes.home}${agent.path}` === wanted,
@@ -322,6 +331,7 @@ export function folio(input: FolioOptions = {}): Plugin {
         iconLinks("/", icons),
         `<script type="module" src="/@id/${entryId}"></script>`,
       ].join("\n"),
+      search: devSearchPath(config.base),
     };
     const { status, html } = renderRoute(
       route,
@@ -445,7 +455,10 @@ export function folio(input: FolioOptions = {}): Plugin {
       for (const file of agentFiles(site, options, routes)) {
         if (!own(file.path)) emit(file.path, file.body);
       }
-      const assets = { head };
+      const index = searchIndex(site, routes);
+      const indexFile = searchFile(config.build.assetsDir, index);
+      emit(indexFile, index);
+      const assets = { head, search: `${config.base}${indexFile}` };
       emit(
         "index.html",
         renderRoute({ kind: "home" }, site, options, config.base, assets).html,

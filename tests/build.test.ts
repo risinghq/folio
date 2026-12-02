@@ -9,10 +9,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import MiniSearch from "minisearch";
 import { build } from "vite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { folio } from "../src/index.ts";
+import { indexOptions, type SearchSection } from "../src/search-options.ts";
 
 const root = fileURLToPath(new URL("fixture", import.meta.url));
 const outDir = mkdtempSync(join(tmpdir(), "folio-build-"));
@@ -170,6 +172,20 @@ describe("build", () => {
       rmSync(ownOut, { recursive: true, force: true });
     }
   }, 60_000);
+
+  it("links the header to a hashed search index of every page's sections", () => {
+    const html = read("docs/getting-started/index.html");
+    const url = /data-search="\/site\/(assets\/search-[0-9a-f]{8}\.json)"/.exec(
+      html,
+    )?.[1];
+    expect(url).toBeDefined();
+    const index = MiniSearch.loadJSON<SearchSection>(read(url!), indexOptions);
+    expect(index.search("gap")[0]?.id).toBe("/site/docs/guide/writing");
+    expect(index.search("deep")[0]).toMatchObject({
+      id: "/site/docs/getting-started#deep",
+      trail: "Getting started › Options",
+    });
+  });
 
   it("caches every hashed asset for a year and no page", () => {
     const [pattern, header] = read("_headers").trim().split(/\n\s+/);
