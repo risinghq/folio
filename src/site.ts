@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import { imageSize } from "image-size";
 
+import { commitDates } from "./checkout.ts";
 import type { Routes } from "./layout.ts";
 import { readManual, type PageEntry } from "./manual.ts";
 import { renderPage, type RenderedPage } from "./markdown.ts";
@@ -19,6 +20,8 @@ export interface Site {
   homeSource?: string;
   /** Every docs folder file a page or the home page shows. */
   files: string[];
+  /** The date, `YYYY-MM-DD`, each docs folder file was last committed. */
+  updated: Map<string, string>;
 }
 
 async function readOptional(path: string): Promise<string | undefined> {
@@ -98,5 +101,13 @@ export async function loadSite(
       ),
     ),
   ];
-  return { pages, rendered, sources: sourceMap, home, homeSource, files };
+  return {
+    pages,
+    rendered,
+    sources: sourceMap,
+    home,
+    homeSource,
+    files,
+    updated: commitDates(dir),
+  };
 }

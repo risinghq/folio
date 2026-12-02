@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { defaultBranch, readCheckout } from "../src/checkout.ts";
+import { commitDates, defaultBranch, readCheckout } from "../src/checkout.ts";
 import { repositoryFileUrl, resolveOptions } from "../src/options.ts";
 import { siteOptions } from "../src/plugin.ts";
 
@@ -83,6 +83,50 @@ describe("readCheckout", () => {
 
   it("knows nothing outside a repository", () => {
     expect(readCheckout(dir)).toEqual({});
+  });
+});
+
+describe("commitDates", () => {
+  const commitOn = (date: string, ...files: string[]) => {
+    for (const file of files) write(file, `${date} ${file}`);
+    git("add", ".");
+    execFileSync(
+      "git",
+      ["-c", "commit.gpgsign=false", "commit", "-q", "-m", date],
+      {
+        cwd: dir,
+        stdio: "ignore",
+        env: {
+          ...process.env,
+          GIT_AUTHOR_NAME: "a",
+          GIT_AUTHOR_EMAIL: "a@a",
+          GIT_COMMITTER_NAME: "a",
+          GIT_COMMITTER_EMAIL: "a@a",
+          GIT_AUTHOR_DATE: `${date}T12:00:00Z`,
+          GIT_COMMITTER_DATE: `${date}T12:00:00Z`,
+        },
+      },
+    );
+  };
+
+  beforeEach(() => {
+    git("init", "-q");
+    commitOn("2026-01-02", "docs/a.md", "docs/guide/b.md", "src/x.ts");
+    commitOn("2026-03-04", "docs/a.md", "src/x.ts");
+    write("docs/new.md", "not committed");
+  });
+
+  it("dates each committed docs file by the last commit that changed it", () => {
+    expect(Object.fromEntries(commitDates(join(dir, "docs")))).toEqual({
+      "a.md": "2026-03-04",
+      "guide/b.md": "2026-01-02",
+    });
+  });
+
+  it("dates nothing in a shallow clone", () => {
+    const clone = join(dir, "clone");
+    git("clone", "-q", "--depth", "1", `file://${dir}`, clone);
+    expect(commitDates(join(clone, "docs")).size).toBe(0);
   });
 });
 

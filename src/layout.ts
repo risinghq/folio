@@ -238,6 +238,38 @@ export interface ManualPageInput {
   slug: string;
   page: RenderedPage;
   assets: Assets;
+  /** The date, `YYYY-MM-DD`, the page's file was last committed. */
+  updated?: string;
+}
+
+/** Links that open a chat about the page; the chat reads its markdown from the site's URL. */
+function askLinks(markdownUrl: string | undefined): string {
+  if (!markdownUrl) return "";
+  const q = `Read ${markdownUrl}, I want to ask questions about it.`;
+  const chats = [
+    [
+      "ChatGPT",
+      `https://chatgpt.com/?${new URLSearchParams({ hints: "search", q })}`,
+    ],
+    ["Claude", `https://claude.ai/new?${new URLSearchParams({ q })}`],
+  ];
+  return chats
+    .map(
+      ([name, href]) =>
+        `<a href="${escapeHtml(href!)}" target="_blank" rel="noreferrer">Ask ${name}</a>`,
+    )
+    .join("");
+}
+
+const dateFormat = new Intl.DateTimeFormat("en", {
+  dateStyle: "medium",
+  timeZone: "UTC",
+});
+
+function updatedLine(date: string | undefined): string {
+  if (!date) return "";
+  const shown = dateFormat.format(new Date(`${date}T00:00:00Z`));
+  return `<p class="doc-updated">Last updated <time datetime="${date}">${shown}</time></p>`;
 }
 
 export function manualPage(input: ManualPageInput): string {
@@ -261,7 +293,7 @@ ${inlineToc(page)}
 <article class="prose">
 ${page.html}
 </article>
-<footer class="doc-footer">${pager(pages, index, routes)}<p class="doc-source"><button class="copy-page" type="button" data-markdown="${markdown}">Copy as Markdown</button><a href="${markdown}">View as Markdown</a>${edit}</p></footer>
+<footer class="doc-footer">${pager(pages, index, routes)}<p class="doc-source"><button class="copy-page" type="button" data-markdown="${markdown}">Copy as Markdown</button><a href="${markdown}">View as Markdown</a>${askLinks(routes.absolute(markdown))}${edit}</p>${updatedLine(input.updated)}</footer>
 </main>
 ${rail(page)}
 </div>

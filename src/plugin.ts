@@ -152,11 +152,15 @@ const devSearchPath = (base: string) => `${base}search.json`;
 
 /** The home page and every manual page, for search engines. */
 function sitemap(routes: Routes, site: Site): string {
-  const urls = [routes.home, ...site.pages.map((p) => routes.page(p.slug))]
-    .map(
-      (path) =>
-        `<url><loc>${escapeHtml(routes.absolute(path) ?? path)}</loc></url>`,
-    )
+  const urls = [
+    [routes.home, "index.md"],
+    ...site.pages.map((p) => [routes.page(p.slug), `${p.slug}.md`]),
+  ]
+    .map(([path, file]) => {
+      const loc = `<loc>${escapeHtml(routes.absolute(path!) ?? path!)}</loc>`;
+      const date = site.updated.get(file!);
+      return `<url>${loc}${date ? `<lastmod>${date}</lastmod>` : ""}</url>`;
+    })
     .join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
@@ -216,7 +220,12 @@ function renderRoute(
   if (route.kind === "page" && page) {
     return {
       status: 200,
-      html: manualPage({ ...shared, slug: route.slug, page }),
+      html: manualPage({
+        ...shared,
+        slug: route.slug,
+        page,
+        updated: site.updated.get(`${route.slug}.md`),
+      }),
     };
   }
   return { status: 404, html: notFoundPage(shared) };

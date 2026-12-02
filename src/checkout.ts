@@ -51,6 +51,28 @@ export function defaultBranch(dir: string): string | undefined {
   );
 }
 
+/**
+ * The date of the last commit that changed each file under `dir`, keyed by its
+ * path inside `dir`. A shallow clone has lost the commits that would date most
+ * files, so it dates none rather than give every file its last commit's date.
+ */
+export function commitDates(dir: string): Map<string, string> {
+  const dates = new Map<string, string>();
+  if (git(dir, "rev-parse", "--is-shallow-repository") !== "false")
+    return dates;
+  const log = git(
+    dir,
+    ...["-c", "core.quotePath=false", "log", "--format=@%cs"],
+    ...["--name-only", "--relative", "--", "."],
+  );
+  let date = "";
+  for (const line of log?.split("\n") ?? []) {
+    if (line.startsWith("@")) date = line.slice(1);
+    else if (line && !dates.has(line)) dates.set(line, date);
+  }
+  return dates;
+}
+
 /** What the git checkout that holds the docs folder says about it. */
 export function readCheckout(docs: string): Detected {
   const top = git(docs, "rev-parse", "--show-toplevel");
