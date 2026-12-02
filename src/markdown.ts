@@ -137,7 +137,12 @@ function containerExtension(
   return {
     name: "container",
     level: "block",
-    start: (src) => /^:{3,}/m.exec(src)?.index,
+    // marked passes `src` without its first character, so `^` would match
+    // the colons after an opening backtick, as in `::: tip`.
+    start: (src) => {
+      const index = /\n:{3,}/.exec(src)?.index;
+      return index === undefined ? undefined : index + 1;
+    },
     tokenizer(src) {
       const match =
         /^(:{3,})[ \t]*([a-z-]+)[ \t]*(.*)\n((?:[\s\S]*?\n)?)\1[ \t]*(?:\n+|$)/.exec(

@@ -172,6 +172,17 @@ describe("code blocks", () => {
     expect(html).not.toContain(":::");
   });
 
+  it("keeps a container shown inside a longer fence as code", async () => {
+    const { html } = await renderPage(
+      "# T\n\n`::: code-group` shows tabs.\n\n````md\n::: code-group\n\n```sh\nnpm i\n```\n\n:::\n````\n\nAfter.",
+      context,
+    );
+    expect(html).toContain("<p><code>::: code-group</code> shows tabs.</p>");
+    expect(html).not.toContain('class="code-group"');
+    expect(html.match(/<figure class="code">/g)).toHaveLength(1);
+    expect(html).toContain("<p>After.</p>");
+  });
+
   it("highlights code inside an alert", async () => {
     const { html } = await renderPage(
       "# T\n\n> [!TIP]\n> Run:\n>\n> ```sh\n> bun add folio\n> ```",
