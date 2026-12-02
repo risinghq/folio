@@ -134,7 +134,7 @@ describe("build", () => {
   it("gives every page the brand mark as its tab icon, in the theme's accents", () => {
     for (const page of ["index.html", "404.html", "docs/getting-started.html"])
       expect(read(page)).toContain(
-        '<link rel="icon" href="/site/favicon.svg" type="image/svg+xml">',
+        '<link rel="icon" type="image/svg+xml" href="/site/favicon.svg">',
       );
     const tokens = readFileSync(
       fileURLToPath(new URL("../theme/tokens.css", import.meta.url)),

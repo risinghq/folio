@@ -147,6 +147,59 @@ describe("ogImage", () => {
   }, 60_000);
 });
 
+describe("logo", () => {
+  const logo = readFileSync(join(root, "logo.svg"), "utf8");
+  let outDir: string;
+
+  it("serves the logo as the tab icon and draws it square as ICO and PNG", async () => {
+    outDir = await buildSite({ url: origin, logo: "logo.svg" });
+    expect(readFileSync(join(outDir, "favicon.svg"), "utf8")).toBe(logo);
+    const ico = readFileSync(join(outDir, "favicon.ico"));
+    expect([...ico.subarray(0, 6)]).toEqual([0, 0, 1, 0, 1, 0]);
+    const offset = ico.readUInt32LE(18);
+    expect(ico.readUInt32LE(14)).toBe(ico.length - offset);
+    expect(imageSize(ico.subarray(offset))).toMatchObject({
+      type: "png",
+      width: 32,
+      height: 32,
+    });
+    expect(
+      imageSize(readFileSync(join(outDir, "apple-touch-icon.png"))),
+    ).toMatchObject({ type: "png", width: 180, height: 180 });
+  }, 60_000);
+
+  it("links each icon and shows the logo in the header", () => {
+    const document = new JSDOM(
+      readFileSync(join(outDir, "docs/getting-started.html"), "utf8"),
+    ).window.document;
+    const links = [...document.querySelectorAll('link[rel*="icon"]')].map(
+      (link) =>
+        servedFile(outDir, `${origin}${link.getAttribute("href")}`, "/"),
+    );
+    expect(links).toEqual(
+      ["favicon.ico", "favicon.svg", "apple-touch-icon.png"].map((file) =>
+        join(outDir, file),
+      ),
+    );
+    const mark = document.querySelector(".brand img")?.getAttribute("src");
+    expect(servedFile(outDir, `${origin}${mark}`, "/")).toBe(
+      join(outDir, "favicon.svg"),
+    );
+  });
+
+  it("draws the logo on the social card", async () => {
+    const plain = await buildSite({ url: origin });
+    const card = (dir: string) => readFileSync(join(dir, "og/index.png"));
+    expect(card(outDir).equals(card(plain))).toBe(false);
+  }, 60_000);
+
+  it("refuses a logo that is not SVG", async () => {
+    await expect(
+      buildSite({ url: origin, logo: "vite.config.ts" }),
+    ).rejects.toThrow(/logo must be an SVG file/);
+  }, 60_000);
+});
+
 describe("a page whose site has no address", () => {
   it("shares its title but no canonical link or image", () => {
     const html = manualPage({

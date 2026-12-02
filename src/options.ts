@@ -11,6 +11,12 @@ export interface FolioOptions {
   title?: string;
   /** The version shown beside the brand. */
   version?: string;
+  /**
+   * An SVG file, relative to the Vite root. It replaces the accent square in
+   * the header and on the social cards, and becomes the tab and home-screen
+   * icons.
+   */
+  logo?: string;
   /** The home page's meta description. */
   description?: string;
   /** The manual's folder, relative to the Vite root. It holds `README.md`. */
@@ -67,6 +73,7 @@ type Optional =
   | "version"
   | "url"
   | "ogImage"
+  | "logo"
   | "package";
 
 export type ResolvedOptions = Required<Omit<FolioOptions, Optional | "npm">> &

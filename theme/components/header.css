@@ -25,6 +25,10 @@
   border-radius: 5px;
   background: var(--accent);
 }
+.brand-logo {
+  width: auto;
+  height: 22px;
+}
 
 .version {
   padding: 1px 8px;

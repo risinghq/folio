@@ -14,6 +14,8 @@ export interface Card {
   summary: string;
   /** The site's address without its scheme, in the card's footer. */
   host?: string;
+  /** The project's logo, drawn in place of the accent square. */
+  logo?: { src: string; width: number; height: number };
 }
 
 interface Node {
@@ -55,12 +57,21 @@ const inset = { x: 80, y: 72 };
 
 function layout(card: Card, color: Palette): Node {
   const brand = div({ display: "flex", alignItems: "center", gap: 20 }, [
-    div({
-      width: 36,
-      height: 36,
-      borderRadius: 9,
-      backgroundColor: color.accent,
-    }),
+    card.logo
+      ? {
+          type: "img",
+          props: {
+            src: card.logo.src,
+            width: (44 * card.logo.width) / card.logo.height,
+            height: 44,
+          },
+        }
+      : div({
+          width: 36,
+          height: 36,
+          borderRadius: 9,
+          backgroundColor: color.accent,
+        }),
     card.site
       ? div({ fontSize: 34, fontWeight: 600, color: color.text }, card.site)
       : null,
