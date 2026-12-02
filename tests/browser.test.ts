@@ -132,4 +132,21 @@ describe("the built site in a browser", () => {
     const served = await (await fetch(`${url}docs/getting-started.md`)).text();
     expect(copied).toBe(served);
   });
+
+  it("switches code tabs and copies a diff without its removed lines", async () => {
+    await page
+      .context()
+      .grantPermissions(["clipboard-read", "clipboard-write"], { origin: url });
+    await page.goto(`${url}docs/guide/writing`);
+    const blocks = page.locator(".code-group > figure");
+    await expect(blocks.nth(0).isVisible()).resolves.toBe(true);
+    await expect(blocks.nth(1).isVisible()).resolves.toBe(false);
+    await page.click(".code-group > label:has-text('diff.js')");
+    await expect(blocks.nth(0).isVisible()).resolves.toBe(false);
+    const copy = blocks.nth(1).locator(".copy");
+    await copy.click();
+    await expect.poll(() => copy.textContent()).toBe("Copied");
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied).toBe("next();");
+  });
 });

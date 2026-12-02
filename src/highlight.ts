@@ -5,7 +5,8 @@ import tsx from "@shikijs/langs/tsx";
 import { createHighlighterCoreSync } from "shiki/core";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 
-const theme = {
+/** folio's one theme: every colour is a CSS variable, so light and dark share it. */
+export const theme = {
   name: "folio",
   type: "light" as const,
   colors: { "editor.foreground": "var(--code-fg)" },

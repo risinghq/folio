@@ -75,20 +75,22 @@ export async function loadSite(
   const sourceMap = new Map(
     pages.map((page, i) => [page.slug, sources[i] ?? ""]),
   );
-  const rendered = new Map<string, RenderedPage>(
-    pages.map((page) => [
-      page.slug,
+  const renders = await Promise.all(
+    pages.map((page) =>
       renderPage(sourceMap.get(page.slug) ?? "", {
         ...context,
         slug: page.slug,
       }),
-    ]),
+    ),
+  );
+  const rendered = new Map<string, RenderedPage>(
+    pages.map((page, i) => [page.slug, renders[i] as RenderedPage]),
   );
   const homeSource = await readOptional(join(dir, "index.md"));
   const home =
     homeSource === undefined
       ? undefined
-      : renderPage(homeSource, { ...context, actions: true });
+      : await renderPage(homeSource, { ...context, actions: true });
   const files = [
     ...new Set(
       [...rendered.values(), ...(home ? [home] : [])].flatMap(

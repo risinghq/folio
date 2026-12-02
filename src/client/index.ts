@@ -44,10 +44,16 @@ function setupCopy(): void {
     const button = target.closest<HTMLButtonElement>("figure.code .copy");
     // An island's own `figure.code .copy` is the island's to handle.
     if (!button || button.closest(".island")) return;
-    const code = button.closest("figure")?.querySelector("pre")?.textContent;
-    if (code == null) return;
-    void copy(button, code);
+    const pre = button.closest("figure")?.querySelector("pre");
+    if (pre) void copy(button, codeText(pre));
   });
+}
+
+/** A block's code as it should run: a diff's removed lines are left out. */
+function codeText(pre: HTMLPreElement): string {
+  return [...pre.querySelectorAll(".line:not(.diff.remove)")]
+    .map((line) => line.textContent)
+    .join("\n");
 }
 
 function setupTheme(): void {
