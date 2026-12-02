@@ -149,6 +149,16 @@ describe("the built site in a browser", () => {
     );
   });
 
+  it("closes the search on the first Escape, with a query typed", async () => {
+    await page.goto(`${url}docs/getting-started`);
+    await page.keyboard.press("Control+K");
+    await page.locator(".search-dialog input").fill("dee");
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".search-dialog").isVisible()).resolves.toBe(
+      false,
+    );
+  });
+
   it("switches code tabs and copies a diff without its removed lines", async () => {
     await page
       .context()

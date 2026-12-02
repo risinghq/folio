@@ -125,6 +125,10 @@ function searchDialog(index: MiniSearch<SearchSection>): {
       select(active + (event.key === "ArrowDown" ? 1 : -1));
     } else if (event.key === "Enter") {
       items()[active]?.querySelector("a")?.click();
+    } else if (event.key === "Escape") {
+      // A search input spends the first Escape on clearing itself.
+      event.preventDefault();
+      dialog.close();
     }
   });
   list.addEventListener("pointermove", (event) => {
