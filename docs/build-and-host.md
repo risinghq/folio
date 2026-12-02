@@ -14,6 +14,7 @@
   llms.txt
   llms-full.txt
   assets/...
+  assets/search-<hash>.json
   favicon.svg
   og/index.png
   og/docs/getting-started.png
@@ -64,6 +65,16 @@ bunx folio build --base /my-package/
 With a Vite config, set Vite's `base` option instead.
 
 ## Hosts
+
+Each page's last updated date comes from git history. A CI checkout is shallow
+by default, so the build finds no dates there. Give it the full history; with
+GitHub Actions:
+
+```yaml
+- uses: actions/checkout@v7
+  with:
+    fetch-depth: 0
+```
 
 GitHub Pages serves the folder as built. On Cloudflare Workers, serve it as
 static assets with `not_found_handling` set to `404-page`; folio's own site does

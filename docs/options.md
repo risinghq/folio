@@ -17,23 +17,23 @@ A project with its own Vite config passes the same object to the plugin,
 `folio({ islands: "src/islands.ts" })`. A plugin option overrides the
 `package.json` field.
 
-| Option        | Default                   | Effect                                                                            |
-| ------------- | ------------------------- | --------------------------------------------------------------------------------- |
-| `title`       | `name`, without its scope | The project name: the header brand and each page title's suffix.                  |
-| `version`     | `version`                 | The version shown beside the brand.                                               |
-| `description` | `description`             | The home page's meta description.                                                 |
-| `logo`        | the accent square         | An SVG file, relative to the Vite root: the brand mark, card mark and tab icons.  |
-| `repository`  | `repository`, or `origin` | The repository's address. Adds the GitHub link and Edit this page.                |
-| `npm`         | `name`, unless `private`  | The npm package the header links. `false` links none.                             |
-| `package`     | —                         | The documented package's folder, relative to the Vite root. See below.            |
-| `docs`        | `"docs"`                  | The manual's folder, relative to the Vite root.                                   |
-| `branch`      | the default branch        | The branch Edit this page opens.                                                  |
-| `docsPath`    | the docs folder's path    | The docs folder's path inside the repository.                                     |
-| `islands`     | —                         | A module mapping island names to loaders.                                         |
-| `nav`         | `[]`                      | Extra header links, after "Manual".                                               |
-| `footer`      | `""`                      | A footer line, as HTML.                                                           |
-| `url`         | `homepage`                | The site's public address. Adds the sitemap, canonical links and social cards.    |
-| `ogImage`     | a card per page           | The image every page shares: a URL or a path under the base. `false` shares none. |
+| Option        | Default                   | Effect                                                                                    |
+| ------------- | ------------------------- | ----------------------------------------------------------------------------------------- |
+| `title`       | `name`, without its scope | The project name: the header brand and each page title's suffix.                          |
+| `version`     | `version`                 | The version shown beside the brand.                                                       |
+| `description` | `description`             | The home page's meta description.                                                         |
+| `logo`        | the accent square         | An SVG file, relative to the Vite root: the brand mark, card mark and tab icons.          |
+| `repository`  | `repository`, or `origin` | The repository's address. Adds the GitHub link and Edit this page.                        |
+| `npm`         | `name`, unless `private`  | The npm package the header links. `false` links none.                                     |
+| `package`     | —                         | The documented package's folder, relative to the Vite root. See below.                    |
+| `docs`        | `"docs"`                  | The manual's folder, relative to the Vite root.                                           |
+| `branch`      | the default branch        | The branch Edit this page opens.                                                          |
+| `docsPath`    | the docs folder's path    | The docs folder's path inside the repository.                                             |
+| `islands`     | —                         | A module mapping island names to loaders.                                                 |
+| `nav`         | `[]`                      | Extra header links, after "Manual".                                                       |
+| `footer`      | `""`                      | A footer line, as HTML.                                                                   |
+| `url`         | `homepage`                | The site's public address. Adds the sitemap, canonical links, social cards and Ask links. |
+| `ogImage`     | a card per page           | The image every page shares: a URL or a path under the base. `false` shares none.         |
 
 The defaults in code font are `package.json` fields of the nearest package above
 the Vite root. `repository` accepts `o/r`, `github:o/r`, and `git+https`,

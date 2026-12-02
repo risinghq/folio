@@ -45,6 +45,23 @@ Every `##` and `###` heading gets an anchor and an entry in the page's table of
 contents. On a wide screen the contents sit in a right rail; on a narrow one
 they fold into the top of the page.
 
+The page's footer dates it by the last commit that changed its file. A file with
+no commit yet, or a shallow clone, gets no date. With the site's
+[`url`](options.md), the footer also links to ChatGPT and Claude with a prompt
+to read the page's markdown.
+
+## Search
+
+The header's Search button, the `/` key and Ctrl+K or Cmd+K open a search of the
+whole manual. Each `##` and `###` section is a result under its page title, so a
+match opens at its heading. A match in a heading ranks above a match in the
+text. A word matches from its start and through a small typo. The search reads
+the text a reader sees, code included.
+
+The build writes the index to `assets/search-<hash>.json`. The browser loads it,
+and the search code, when the reader first points at or focuses the button or
+presses a shortcut.
+
 ## The home page
 
 `docs/index.md` is the page at `/`. It has no sidebar. Its `#` heading is the
@@ -92,15 +109,47 @@ to an `http` or `https` address gets `rel="noreferrer"`.
 
 ## Code blocks
 
-Shiki highlights a fenced block whose language is `ts`, `tsx`, `js`,
-`typescript`, `css`, `json`, `sh`, `bash` or `shellscript`. Any other language
-renders as plain text. Each block shows its language and a Copy button. A label
-in brackets after the language replaces it, to name a file:
+Shiki highlights a fenced block in any language it knows. The build loads a
+grammar only when a page uses it. A language Shiki does not know renders as
+plain text. Each block shows its language and a Copy button. A label in brackets
+after the language replaces it, to name a file:
 
 ````md
 ```ts [vite.config.ts]
 export default {};
 ```
+````
+
+Line numbers in braces after the language mark lines, as in `ts {1,3-5}`. A
+comment at the end of a line marks that line:
+
+| Comment              | The line                                    |
+| -------------------- | ------------------------------------------- |
+| `// [!code ++]`      | is added, in green.                         |
+| `// [!code --]`      | is removed, in red. Copy leaves it out.     |
+| `// [!code focus]`   | stays sharp; the others blur until hovered. |
+| `// [!code hl]`      | is highlighted.                             |
+| `// [!code error]`   | is marked as an error.                      |
+| `// [!code warning]` | is marked as a warning.                     |
+
+The comment takes the language's own syntax, such as `# [!code ++]` in a shell
+block. folio removes it from the page.
+
+`::: code-group` shows the code blocks inside it as tabs, labelled by each
+block's language or file name. The tabs switch without JavaScript.
+
+````md
+::: code-group
+
+```sh [npm]
+npm install @risinghq/folio
+```
+
+```sh [bun]
+bun add @risinghq/folio
+```
+
+:::
 ````
 
 ## Callouts
@@ -116,8 +165,8 @@ A GitHub alert becomes a callout titled with its kind: `NOTE`, `TIP`,
 A container does the same with `::: note`, `info`, `tip`, `important`,
 `warning`, `caution` or `danger`. Text after the kind replaces the title and may
 hold inline markdown. `::: details` folds its body under the title, and
-`::: code-group` stacks the code blocks inside it. A container with any other
-kind stays as text.
+`::: code-group` shows code blocks as tabs (see [Code blocks](#code-blocks)). A
+container with any other kind stays as text.
 
 ```md
 ::: tip Keep it short
