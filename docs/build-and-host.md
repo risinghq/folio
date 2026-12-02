@@ -25,8 +25,18 @@
 The `og/` cards, `sitemap.xml` and `robots.txt` need the site's
 [`url`](options.md). The `.md` and `llms` files are for agents; see
 [Pages for agents](agents.md). `favicon.svg` is the header's mark in the theme's
-accent, and every page links it as its tab icon. A Vite project with its own
-`public/favicon.svg` keeps that file instead.
+accent, and every page links it as its tab icon.
+
+With a [`logo`](options.md), the logo replaces the accent square in the header
+and on the cards, and `favicon.svg` is a copy of it. The build also draws
+`favicon.ico` at 32 pixels and `apple-touch-icon.png` at 180, with the logo
+centred on a transparent square. The header shows the logo as it is. A logo
+that changes colour with `prefers-color-scheme` follows the reader's system
+setting, not the site's light and dark switch. The ICO, the PNG and the cards
+draw the logo with its styles outside any media query.
+
+A Vite project with its own `public/favicon.svg`, `favicon.ico` or
+`apple-touch-icon.png` keeps that file instead.
 
 Each page is written twice, as `docs/<slug>.html` and `docs/<slug>/index.html`,
 so `docs/<slug>` opens on a host that maps either form. Every other path should

@@ -250,7 +250,7 @@ describe("the dev server", () => {
 
   it("serves the tab icon a page links", async () => {
     const page = await (await fetch(`${origin}/site/`)).text();
-    const href = /<link rel="icon" href="([^"]+)"/.exec(page)?.[1];
+    const href = /<link rel="icon"[^>]* href="([^"]+)"/.exec(page)?.[1];
     const response = await fetch(`${origin}${href}`);
     expect(response.headers.get("content-type")).toBe("image/svg+xml");
     expect(await response.text()).toMatch(/^<svg /);

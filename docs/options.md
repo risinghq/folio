@@ -22,6 +22,7 @@ A project with its own Vite config passes the same object to the plugin,
 | `title`       | `name`, without its scope | The project name: the header brand and each page title's suffix.                  |
 | `version`     | `version`                 | The version shown beside the brand.                                               |
 | `description` | `description`             | The home page's meta description.                                                 |
+| `logo`        | the accent square         | An SVG file, relative to the Vite root: the brand mark, card mark and tab icons.  |
 | `repository`  | `repository`, or `origin` | The repository's address. Adds the GitHub link and Edit this page.                |
 | `npm`         | `name`, unless `private`  | The npm package the header links. `false` links none.                             |
 | `package`     | —                         | The documented package's folder, relative to the Vite root. See below.            |

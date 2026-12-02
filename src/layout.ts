@@ -149,9 +149,13 @@ function header(
   const version = options.version
     ? `<span class="version">${escapeHtml(options.version)}</span>`
     : "";
+  // The logo is the tab icon's file, so the browser fetches it once.
+  const mark = options.logo
+    ? `<img class="brand-logo" src="${routes.home}favicon.svg" alt="" height="22">`
+    : `<span class="brand-mark" aria-hidden="true"></span>`;
   return `<a class="skip" href="#content">Skip to content</a>
 <header class="site-header">
-<a class="brand" href="${routes.home}"><span class="brand-mark" aria-hidden="true"></span>${escapeHtml(options.title)}</a>${version}
+<a class="brand" href="${routes.home}">${mark}${escapeHtml(options.title)}</a>${version}
 <nav class="site-nav" aria-label="Site">${manual}${links}</nav>
 <button class="theme-toggle" type="button" aria-label="Switch between light and dark"></button>
 </header>`;

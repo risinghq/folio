@@ -7,6 +7,7 @@ import type { Plugin, ResolvedConfig, Rolldown, ViteDevServer } from "vite";
 
 import { agentFiles } from "./agents.ts";
 import { readCheckout } from "./checkout.ts";
+import { iconFiles, iconLinks, logoUri, readLogo, type Logo } from "./icons.ts";
 import { exportedIslands, missingIslands } from "./island-names.ts";
 import {
   homePage,
@@ -137,20 +138,6 @@ function speculationRules(base: string): string {
   return `<script type="speculationrules">${JSON.stringify(rules)}</script>`;
 }
 
-const iconFile = "favicon.svg";
-
-/**
- * The header's brand mark as the tab icon, in the theme's accent. A browser
- * colors it by its own color scheme, since an icon cannot read the page's
- * chosen theme.
- */
-const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18"><style>rect{fill:oklch(0.74 0.15 55)}@media (prefers-color-scheme:light){rect{fill:oklch(0.57 0.178 40)}}</style><rect width="18" height="18" rx="5"/></svg>
-`;
-
-function iconLink(base: string): string {
-  return `<link rel="icon" href="${base}${iconFile}" type="image/svg+xml">`;
-}
-
 /**
  * Cloudflare and Netlify read `_headers`. Hashed assets never change, so a
  * browser keeps them instead of revalidating each one on every page.
@@ -179,14 +166,21 @@ function robots(routes: Routes): string {
 }
 
 /** The social card of the home page and of each manual page. */
-function cards(options: ResolvedOptions, routes: Routes, site: Site) {
+function cards(
+  options: ResolvedOptions,
+  routes: Routes,
+  site: Site,
+  logo: Logo | undefined,
+) {
   const host = options.url ? new URL(options.url).host : undefined;
+  const mark = logo && { ...logo, src: logoUri(logo) };
   const home = {
     path: routes.card(),
     card: {
       title: options.title,
       summary: options.description || site.home?.summary || "",
       host,
+      logo: mark,
     },
   };
   const pages = site.pages.map((page) => ({
@@ -196,6 +190,7 @@ function cards(options: ResolvedOptions, routes: Routes, site: Site) {
       title: page.title,
       summary: site.rendered.get(page.slug)?.summary ?? "",
       host,
+      logo: mark,
     },
   }));
   return [home, ...pages];
@@ -275,6 +270,9 @@ export function folio(input: FolioOptions = {}): Plugin {
     );
   }
 
+  const logo = async () =>
+    options.logo ? readLogo(join(config.root, options.logo)) : undefined;
+
   /** Whether the project's public folder has a file, which then replaces folio's. */
   const own = (file: string) =>
     Boolean(config.publicDir && existsSync(join(config.publicDir, file)));
@@ -285,8 +283,11 @@ export function folio(input: FolioOptions = {}): Plugin {
     accept: string | undefined,
   ): Promise<Response | null> {
     const path = decodeURIComponent(url.split(/[?#]/)[0] ?? "");
-    if (path === `${config.base}${iconFile}` && !own(iconFile))
-      return { status: 200, type: "image/svg+xml", body: icon };
+    const icons = iconFiles(await logo());
+    const icon = icons.find(
+      ({ file }) => path === `${config.base}${file}` && !own(file),
+    );
+    if (icon) return { status: 200, type: icon.type, body: icon.body };
     const negotiated = prefersMarkdown(accept)
       ? markdownPath(path, config.base)
       : undefined;
@@ -318,7 +319,7 @@ export function folio(input: FolioOptions = {}): Plugin {
     // transformIndexHtml adds the base to these paths.
     const assets = {
       head: [
-        iconLink("/"),
+        iconLinks("/", icons),
         `<script type="module" src="/@id/${entryId}"></script>`,
       ].join("\n"),
     };
@@ -387,8 +388,10 @@ export function folio(input: FolioOptions = {}): Plugin {
       if (!entry || entry.type !== "chunk")
         throw new Error("folio: the client entry was not built");
       const css = [...(entry.viteMetadata?.importedCss ?? [])];
+      const mark = await logo();
+      const icons = iconFiles(mark);
       const head = [
-        iconLink(config.base),
+        iconLinks(config.base, icons),
         ...fontPreloads(bundle, config.base),
         ...css.map(
           (file) => `<link rel="stylesheet" href="${config.base}${file}">`,
@@ -414,14 +417,14 @@ export function folio(input: FolioOptions = {}): Plugin {
       }
       const emit = (fileName: string, source: string | Uint8Array) =>
         this.emitFile({ type: "asset", fileName, source });
-      if (!own(iconFile)) emit(iconFile, icon);
+      for (const icon of icons) if (!own(icon.file)) emit(icon.file, icon.body);
       if (options.url) {
         if (!own("sitemap.xml")) emit("sitemap.xml", sitemap(routes, site));
         // Crawlers read robots.txt only at the host's root.
         if (config.base === "/" && !own("robots.txt"))
           emit("robots.txt", robots(routes));
         if (options.ogImage === undefined) {
-          const drawn = cards(options, routes, site);
+          const drawn = cards(options, routes, site, mark);
           const images = await Promise.all(
             drawn.map(({ card }) => renderCard(card)),
           );
