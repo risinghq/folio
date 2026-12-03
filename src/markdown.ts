@@ -8,6 +8,7 @@ import {
 } from "marked";
 
 import { fenceLanguage, highlightFence } from "./code.ts";
+import { layerStack } from "./layers.ts";
 import type { PageEntry } from "./manual.ts";
 
 export interface Heading {
@@ -126,13 +127,20 @@ interface ContainerToken extends Tokens.Generic {
   tokens: Token[];
 }
 
+/** Renders a container from its label's HTML and its tokens. */
+type ContainerRenderer = (
+  label: string,
+  tokens: Token[],
+  parse: (tokens: Token[]) => string,
+) => string;
+
 /**
  * A VitePress container: `::: kind label`, its markdown, then `:::`. A
  * container holding another opens and closes with a longer run of colons.
- * `codeGroup` renders a `::: code-group` from its blocks.
+ * A kind that is no callout has its renderer in `renderers`.
  */
 function containerExtension(
-  codeGroup: (tokens: Token[]) => string,
+  renderers: Record<string, ContainerRenderer>,
 ): TokenizerAndRendererExtension {
   return {
     name: "container",
@@ -151,7 +159,7 @@ function containerExtension(
       const kind = match?.[2] ?? "";
       if (
         !match ||
-        !(kind in calloutTitles || kind === "details" || kind === "code-group")
+        !(kind in calloutTitles || kind === "details" || kind in renderers)
       )
         return undefined;
       return {
@@ -163,12 +171,12 @@ function containerExtension(
       };
     },
     renderer(token) {
-      const { kind, label, tokens } = token as ContainerToken;
-      if (kind === "code-group") return codeGroup(tokens);
-      return callout(
-        kind,
-        this.parser.parseInline(label),
-        this.parser.parse(tokens),
+      const { kind, tokens } = token as ContainerToken;
+      const label = this.parser.parseInline((token as ContainerToken).label);
+      const parse = (inner: Token[]) => this.parser.parse(inner);
+      return (
+        renderers[kind]?.(label, tokens, parse) ??
+        callout(kind, label, parse(tokens))
       );
     },
   };
@@ -280,7 +288,7 @@ export async function renderPage(
   }
 
   /** Radio tabs: `input:checked + label + figure` shows a block with no script. */
-  function codeGroup(tokens: Token[]): string {
+  function codeGroup(_label: string, tokens: Token[]): string {
     const name = `code-group-${++groups}`;
     const tabs = tokens
       .filter((token): token is Tokens.Code => token.type === "code")
@@ -291,8 +299,31 @@ export async function renderPage(
     return `<div class="code-group">${tabs.join("")}</div>\n`;
   }
 
+  /** Each item of the container's list is a layer, and its own list the parts. */
+  const layers: ContainerRenderer = (label, tokens, parse) => {
+    const items = tokens
+      .filter((token): token is Tokens.List => token.type === "list")
+      .flatMap((list) => list.items);
+    if (items.length === 0)
+      throw new Error("folio: `::: layers` holds no list of layers");
+    const stack = items.map((item) => {
+      const name = /^\*\*(.+?)[.:]?\*\*/.exec(item.text)?.[1];
+      if (!name)
+        throw new Error(
+          `folio: a layer starts with its name in bold: "${item.text.split("\n")[0]}"`,
+        );
+      const parts = item.tokens.find((token) => token.type === "list");
+      return {
+        name: escapeHtml(plain(name)),
+        parts: (parts as Tokens.List | undefined)?.items.length ?? 0,
+        html: parse(item.tokens),
+      };
+    });
+    return layerStack(`layers-${++groups}`, label, stack);
+  };
+
   const marked: Marked = new Marked({
-    extensions: [containerExtension(codeGroup)],
+    extensions: [containerExtension({ "code-group": codeGroup, layers })],
     renderer: {
       code(token: Tokens.Code) {
         return `${codeFigure(token)}\n`;

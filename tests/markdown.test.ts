@@ -172,6 +172,15 @@ describe("code blocks", () => {
     expect(html).not.toContain(":::");
   });
 
+  it("refuses layers it cannot name", async () => {
+    const layers = (body: string) =>
+      renderPage(`# T\n\n::: layers\n\n${body}\n\n:::`, context);
+    await expect(layers("No list.")).rejects.toThrow("no list of layers");
+    await expect(layers("- **App.** Yours.\n- Plain")).rejects.toThrow(
+      'name in bold: "Plain"',
+    );
+  });
+
   it("keeps a container shown inside a longer fence as code", async () => {
     const { html } = await renderPage(
       "# T\n\n`::: code-group` shows tabs.\n\n````md\n::: code-group\n\n```sh\nnpm i\n```\n\n:::\n````\n\nAfter.",

@@ -16,6 +16,8 @@ site.
 - **Search.** It runs in the browser and loads nothing until the reader reaches
   for it.
 - **Code.** Every Shiki language, diffs, highlighted lines and tabs.
+- **Layers.** A list becomes a drawing of your architecture that readers can
+  click through.
 - **Agents.** Each page is also served as Markdown, with an `llms.txt`.
 - **Your theme.** One accent colour, a font name and a logo set the pages, the
   icons and the social cards.

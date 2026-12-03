@@ -36,3 +36,12 @@ old(); // [!code --]
 next(); // [!code ++]
 ```
 :::
+
+::: layers The stack
+
+- **App.** Your code.
+  - Views
+  - Routes
+- **Store.** What it keeps.
+
+:::
