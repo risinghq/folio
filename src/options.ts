@@ -37,6 +37,11 @@ export interface FolioOptions {
    * English and Spanish are built in; a missing word shows in English.
    */
   text?: Record<string, Partial<Text>>;
+  /**
+   * Older versions of the manual and the git tag or branch each is read from,
+   * such as `{ "1.x": "v1.9.0" }`. Each is served under `docs/<name>`.
+   */
+  versions?: Record<string, string>;
   /** The repository's web address. Adds the GitHub link and "Edit this page". */
   repository?: string;
   /** The branch "Edit this page" opens. */
@@ -178,6 +183,7 @@ export function resolveOptions(
     docs: "docs",
     languages: ["en"],
     text: {},
+    versions: {},
     branch: detected.branch ?? "master",
     docsPath: detected.docsPath ?? "docs",
     theme: {},

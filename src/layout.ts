@@ -3,6 +3,7 @@ import { groupPages, type PageEntry } from "./manual.ts";
 import {
   escapeHtml,
   islandElement,
+  replaceIslands,
   trailingIsland,
   type RenderedPage,
 } from "./markdown.ts";
@@ -25,6 +26,17 @@ export interface Alternate {
   translated: boolean;
 }
 
+/** The page in one version of the manual. */
+export interface VersionLink {
+  /** None when the current manual has no version number. */
+  name?: string;
+  url: string;
+  /** Whether this is the version the reader is in. */
+  current: boolean;
+  /** False when the version lacks the page in this language, so `url` is another page. */
+  same: boolean;
+}
+
 /** The pages only the default language has, in that language. */
 export interface Untranslated {
   language: Language;
@@ -41,6 +53,13 @@ export interface PageInput {
   /** The page in every language, the default language first. */
   alternates?: Alternate[];
   untranslated?: Untranslated;
+  /** The page in every version, the latest first. */
+  versions?: VersionLink[];
+}
+
+/** The latest version, when the page belongs to an older one. */
+function newerThan({ versions: [latest] = [] }: PageInput) {
+  return latest?.current ? undefined : latest;
 }
 
 /** The image a page shares, as a full URL, or none. */
@@ -49,10 +68,12 @@ function shareImage(input: PageInput, slug?: string): string | undefined {
   const image = options.ogImage;
   if (image === false) return undefined;
   if (image === undefined) {
-    // The cards' font has only Latin letters, so other languages share the site's card.
-    const card = isLatin(language)
-      ? routes.card(slug)
-      : `${routes.root}og/index.png`;
+    // Only the latest manual has cards, and their font has only Latin letters.
+    // Every other page shares the site's card.
+    const card =
+      isLatin(language) && !newerThan(input)
+        ? routes.card(slug)
+        : `${routes.root}og/index.png`;
     return routes.absolute(card);
   }
   if (/^https?:\/\//.test(image)) return image;
@@ -77,9 +98,10 @@ interface Shell {
 }
 
 /** The page's translations, for search engines, which read only full URLs. */
-function alternateLinks({ routes, alternates = [] }: PageInput): string[] {
+function alternateLinks(input: PageInput): string[] {
+  const { routes, alternates = [] } = input;
   const translated = alternates.filter((page) => page.translated);
-  if (translated.length < 2) return [];
+  if (translated.length < 2 || newerThan(input)) return [];
   const link = (code: string, { url }: Alternate) => {
     const href = routes.absolute(url);
     return href
@@ -96,8 +118,13 @@ function socialTags(shell: Shell, input: PageInput): string {
   if (!social) return `<meta name="robots" content="noindex">`;
   const property = (name: string, content: string | undefined) =>
     content ? `<meta property="${name}" content="${escapeHtml(content)}">` : "";
+  // Search engines then show the latest version of a page, and not each one.
+  const latest = newerThan(input);
+  const canonical = latest?.same
+    ? input.routes.absolute(latest.url)
+    : social.url;
   return [
-    social.url ? `<link rel="canonical" href="${escapeHtml(social.url)}">` : "",
+    canonical ? `<link rel="canonical" href="${escapeHtml(canonical)}">` : "",
     ...alternateLinks(input),
     property("og:type", "website"),
     property("og:site_name", input.options.title),
@@ -161,6 +188,47 @@ function languageMenu(input: PageInput, text: Text): string {
   return `<button class="language-toggle" type="button" popovertarget="languages" aria-label="${escapeHtml(text.language)}">${glyph("language")}</button><div class="menu language-menu" id="languages" popover>${links}</div>`;
 }
 
+/** The version beside the brand. With older ones to read, it opens a menu of them. */
+function versionMenu(input: PageInput, text: Text): string {
+  const { options, versions = [] } = input;
+  const own = escapeHtml(options.version ?? text.latest);
+  if (versions.length < 2)
+    return options.version ? `<span class="version">${own}</span>` : "";
+  const links = versions
+    .map(({ name, url, current }) => {
+      const attribute = current ? ' aria-current="true"' : "";
+      return `<a href="${url}"${attribute}>${escapeHtml(name ?? text.latest)}</a>`;
+    })
+    .join("");
+  const label = text.version.replace("{name}", () => own);
+  return `<button class="version" type="button" popovertarget="versions" aria-label="${label}">${own}${glyph("chevronDown")}</button><div class="menu version-menu" id="versions" popover>${links}</div>`;
+}
+
+/** Tells the reader of an older version where the latest one is. */
+function oldVersionNotice(input: PageInput, text: Text): string {
+  const latest = newerThan(input);
+  if (!latest) return "";
+  const notice = text.oldVersion.replace(
+    "{name}",
+    () => input.options.version ?? "",
+  );
+  return `<p class="old-version">${escapeHtml(notice)} <a href="${latest.url}">${escapeHtml(text.readLatest)}</a></p>`;
+}
+
+/**
+ * A page's HTML without its islands when it belongs to an older version: the
+ * site's islands are the latest version's code. Each becomes a link to the
+ * latest page, when there is one.
+ */
+function withoutOldIslands(html: string, input: PageInput, text: Text): string {
+  const latest = newerThan(input);
+  if (!latest) return html;
+  const link = latest.same
+    ? `<p><a href="${latest.url}">${escapeHtml(text.liveDemo)}</a></p>`
+    : "";
+  return replaceIslands(html, link);
+}
+
 function header(input: PageInput, inManual: boolean): string {
   const { options, routes, pages, assets } = input;
   const { text } = input.language ?? english;
@@ -179,19 +247,16 @@ function header(input: PageInput, inManual: boolean): string {
       return `<a href="${escapeHtml(link.href)}"${external}>${escapeHtml(link.text)}</a>`;
     })
     .join("");
-  const version = options.version
-    ? `<span class="version">${escapeHtml(options.version)}</span>`
-    : "";
   // The logo is the tab icon's file, so the browser fetches it once.
   const mark = options.logo
     ? `<img class="brand-logo" src="${routes.root}favicon.svg" alt="" height="22">`
     : `<span class="brand-mark" aria-hidden="true"></span>`;
   return `<a class="skip" href="#content">${escapeHtml(text.skip)}</a>
 <header class="site-header">
-<a class="brand" href="${routes.home}">${mark}${escapeHtml(options.title)}</a>${version}
+<a class="brand" href="${routes.home}">${mark}${escapeHtml(options.title)}</a>${versionMenu(input, text)}
 <nav class="site-nav" aria-label="${escapeHtml(text.site)}">${manual}${links}</nav>
 ${searchButton(assets, text)}${languageMenu(input, text)}<button class="theme-toggle" type="button" aria-label="${escapeHtml(text.theme)}"></button>
-</header>`;
+</header>${oldVersionNotice(input, text)}`;
 }
 
 /** The pages this language lacks, as links to the default language's. */
@@ -340,7 +405,9 @@ export interface ManualPageInput extends PageInput {
 export function manualPage(input: ManualPageInput): string {
   const { options, routes, pages, slug, page, language = english } = input;
   const { text } = language;
-  const editUrl = repositoryFileUrl(options, "edit", `${slug}.md`);
+  const editUrl = newerThan(input)
+    ? undefined
+    : repositoryFileUrl(options, "edit", `${slug}.md`);
   const index = pages.findIndex((entry) => entry.slug === slug);
   const number = pageNumber(index);
   const first = routes.page(pages[0]?.slug ?? "");
@@ -355,7 +422,7 @@ ${sidebar(input, slug)}
 ${inlineToc(page, text)}
 <h1>${escapeHtml(page.title)}</h1>
 <article class="prose">
-${page.html}
+${withoutOldIslands(page.html, input, text)}
 </article>
 <footer class="doc-footer">${pageMeta(editUrl, input.updated, language)}${pager(input, index)}</footer>
 </main>
@@ -382,12 +449,14 @@ ${footer(options)}`;
  * The home page's text. An island that ends `index.md` stands beside the text
  * instead of under it.
  */
-function homeMain(home: RenderedPage, options: ResolvedOptions): string {
+function homeMain(home: RenderedPage, input: PageInput): string {
+  const { options, language = english } = input;
   const heading = `<h1>${escapeHtml(home.title || options.title)}</h1>`;
-  const { body, island } = trailingIsland(home.html);
+  const html = withoutOldIslands(home.html, input, language.text);
+  const { body, island } = trailingIsland(html);
   if (!island)
     return `<main id="content" class="home">${heading}<div class="prose">
-${home.html}</div></main>`;
+${html}</div></main>`;
   return `<main id="content" class="home home-split"><div class="home-text">${heading}<div class="prose">
 ${body}</div></div>${islandElement(island)}</main>`;
 }
@@ -403,7 +472,7 @@ export function homePage(input: HomePageInput): string {
   const { text } = input.language ?? english;
   const first = routes.page(pages[0]?.slug ?? "");
   const main = home
-    ? homeMain(home, options)
+    ? homeMain(home, input)
     : `<main id="content" class="not-found"><h1>${escapeHtml(options.title)}</h1><p><a href="${first}">${escapeHtml(text.readManual)}</a></p></main>`;
   const body = `${header(input, false)}
 ${main}

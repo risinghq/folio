@@ -176,6 +176,14 @@ export function islandElement(name: string): string {
   return `<div class="island" data-island="${name}"></div>`;
 }
 
+/** A page's HTML with `content` in place of each island. */
+export function replaceIslands(html: string, content: string): string {
+  return html.replace(
+    /<div class="island" data-island="[a-z0-9-]+"><\/div>/g,
+    () => content,
+  );
+}
+
 const lastIsland = /<div class="island" data-island="([a-z0-9-]+)"><\/div>\s*$/;
 
 /** Splits off the island a page's HTML ends with, when it ends with one. */

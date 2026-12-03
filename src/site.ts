@@ -5,7 +5,6 @@ import { unescape } from "node:querystring";
 
 import { imageSize } from "image-size";
 
-import { commitDates } from "./checkout.ts";
 import type { Alternate, Untranslated } from "./layout.ts";
 import type { LinkContext } from "./links.ts";
 import { readManual, type PageEntry } from "./manual.ts";
@@ -80,12 +79,13 @@ async function readOptional(path: string): Promise<string | undefined> {
 function readImageSize(
   dir: string,
   file: string,
+  docs: string,
 ): { width: number; height: number } {
   let source: Buffer;
   try {
     source = readFileSync(join(dir, file));
   } catch {
-    throw new Error(`folio: the image ${file} is not in ${dir}`);
+    throw new Error(`folio: the image ${file} is not in ${docs}`);
   }
   const { width, height } = imageSize(source);
   return { width, height };
@@ -93,48 +93,59 @@ function readImageSize(
 
 /** The pages a language's index lists, with slugs from the docs folder. */
 async function readIndex(
-  root: string,
-  docs: string,
+  dir: string,
   folder: string,
+  docs: string,
 ): Promise<PageEntry[]> {
-  const index = join(docs, folder, "README.md");
-  const pages = readManual(await readFile(join(root, index), "utf8"), index);
+  const source = await readFile(join(dir, folder, "README.md"), "utf8");
+  const pages = readManual(source, join(docs, folder, "README.md"));
   return pages.map((page) => ({ ...page, slug: `${folder}${page.slug}` }));
 }
 
-/** A default language page that stands where another language's folder is. */
+/** A default language page whose address a language or a version takes. */
 function checkFolders(pages: PageEntry[], folders: string[], docs: string) {
   for (const { slug } of pages) {
     const folder = folders.find((name) => name && `${slug}/`.startsWith(name));
     if (folder)
       throw new Error(
-        `${join(docs, "README.md")}: ${slug}.md is in the language folder ${folder}`,
+        `${join(docs, "README.md")}: ${slug}.md is in ${folder}, the folder of a language or a version`,
       );
   }
 }
 
+/** A docs folder to read. */
+export interface Source {
+  dir: string;
+  /** Its version's folder under `docs/`, such as `1.x/`; `""` for the current one. */
+  folder: string;
+  /** The date each of its files was last committed. */
+  updated: Map<string, string>;
+}
+
 /**
- * Reads the docs folder in each of its languages, the default first, and
+ * Reads a docs folder in each of its languages, the default first, and
  * renders every page their indexes list, and the home pages.
  */
 export async function loadSites(
-  root: string,
+  { dir, folder: version, updated }: Source,
   options: ResolvedOptions,
   base: string,
 ): Promise<[Site, ...Site[]]> {
-  const dir = join(root, options.docs);
   const folders = options.languages.map((code, i) =>
     i === 0 ? "" : `${code.toLowerCase()}/`,
   );
   const indexes = await Promise.all(
-    folders.map((folder) => readIndex(root, options.docs, folder)),
+    folders.map((folder) => readIndex(dir, folder, options.docs)),
   );
-  checkFolders(indexes[0] ?? [], folders, options.docs);
-  const updated = commitDates(dir);
+  const versions = Object.keys(options.versions).map((name) => `${name}/`);
+  checkFolders(indexes[0] ?? [], [...folders, ...versions], options.docs);
   const shared = {
     pages: indexes.flat(),
     folders: folders.filter(Boolean),
-    hasFile: (file: string) => existsSync(join(dir, unescape(file))),
+    // An older version has only its docs folder on disk, so a link out of it is trusted.
+    hasFile: (file: string) =>
+      (version && file.startsWith("../")) ||
+      existsSync(join(dir, unescape(file))),
     sourceUrl: (file: string) => repositoryFileUrl(options, "blob", file),
   };
 
@@ -142,18 +153,18 @@ export async function loadSites(
     const folder = folders[i] ?? "";
     const pages = indexes[i] ?? [];
     const language = languageOf(code, options.text);
-    const routes = routesFor(base, options.url, folder);
+    const routes = routesFor(base, options.url, folder, version);
     const links: LinkContext = {
       ...shared,
       folder,
       pageUrl: routes.page,
       fileUrl: routes.file,
-      siteUrl: (path) => `${routes.root}${path}`,
+      siteUrl: routes.site,
     };
     const context = {
       ...links,
       text: language.text,
-      imageSize: (file: string) => readImageSize(dir, file),
+      imageSize: (file: string) => readImageSize(dir, file, options.docs),
     };
     const sources = new Map(
       await Promise.all(

@@ -11,7 +11,6 @@ import { cacheHeaders, vercelRoutes, writeVercelOutput } from "./hosts.ts";
 import { iconFiles, iconLinks, logoUri, readLogo, type Logo } from "./icons.ts";
 import { exportedIslands, missingIslands } from "./island-names.ts";
 import { homePage, manualPage, notFoundPage } from "./layout.ts";
-import { docsFile } from "./links.ts";
 import { escapeHtml, type RenderedPage } from "./markdown.ts";
 import { markdownPath, pageRoute, prefersMarkdown } from "./negotiate.ts";
 import { renderCard } from "./og.ts";
@@ -22,9 +21,15 @@ import {
   type ResolvedOptions,
 } from "./options.ts";
 import { searchFile, searchIndex } from "./search.ts";
-import { alternatesOf, loadSites, untranslatedIn, type Site } from "./site.ts";
+import { alternatesOf, untranslatedIn, type Site } from "./site.ts";
 import { isLatin } from "./text.ts";
 import { accentOf, fontsOf, themeCss } from "./theme.ts";
+import {
+  loadCurrent,
+  loadVersions,
+  versionsOf,
+  type Edition,
+} from "./versions.ts";
 
 const entryId = "virtual:folio/entry";
 const resolvedEntryId = `\0${entryId}`;
@@ -96,9 +101,8 @@ export function matchRoute(path: string, base: string): Route | null {
   if (rest === "" || rest === "index.html") return { kind: "home" };
   const page = pageRoute.exec(rest);
   if (page) return { kind: "page", slug: page[1] ?? "" };
-  const file = docsFile.exec(rest.slice("docs/".length));
-  if (rest.startsWith("docs/") && file)
-    return { kind: "file", path: file[1] ?? "" };
+  if (rest.startsWith("docs/") && mediaTypes[extname(rest).slice(1)])
+    return { kind: "file", path: rest.slice("docs/".length) };
   if (rest.startsWith("docs/") || rest === "docs") return { kind: "missing" };
   return null;
 }
@@ -203,31 +207,37 @@ function cards(options: ResolvedOptions, site: Site, logo: Logo | undefined) {
   return [home, ...pages];
 }
 
-type Sites = [Site, ...Site[]];
+/** The current manual, then each older version. */
+type Editions = [Edition, ...Edition[]];
 
-/** The language a page of the docs folder is in. */
-function siteOf(sites: Sites, slug: string): Site {
-  return (
-    sites.find(({ folder }) => folder && `${slug}/`.startsWith(folder)) ??
-    sites[0]
-  );
+/** The version or language whose folder holds a path; the first one has no folder. */
+function inFolder<T extends { folder: string }>(
+  [first, ...rest]: [T, ...T[]],
+  path: string,
+): T {
+  return rest.find(({ folder }) => `${path}/`.startsWith(folder)) ?? first;
 }
 
-/** Every page under `docs/` in one language, its home page included. */
-function slugsOf({ folder, pages }: Site): string[] {
-  const slugs = pages.map((page) => page.slug);
-  return folder ? [folder.slice(0, -1), ...slugs] : slugs;
+/** Every page under `docs/` in one version, its home pages included. */
+function slugsOf(edition: Edition): string[] {
+  return edition.sites.flatMap(({ folder, pages }) => {
+    const own = `${edition.folder}${folder}`;
+    const slugs = pages.map((page) => `${edition.folder}${page.slug}`);
+    return own ? [own.slice(0, -1), ...slugs] : slugs;
+  });
 }
 
 function renderRoute(
   route: Route,
-  sites: Sites,
-  options: ResolvedOptions,
+  editions: Editions,
   head: string,
   search: (site: Site) => string | undefined,
 ) {
-  const slug = route.kind === "page" ? route.slug : undefined;
-  const site = siteOf(sites, slug ?? "");
+  const path = route.kind === "page" ? route.slug : undefined;
+  const edition = inFolder(editions, path ?? "");
+  const { options, sites } = edition;
+  const slug = path?.slice(edition.folder.length);
+  const site = inFolder(sites, slug ?? "");
   const page = slug === undefined ? undefined : site.rendered.get(slug);
   const shared = {
     options,
@@ -236,9 +246,11 @@ function renderRoute(
     language: site.language,
     alternates: alternatesOf(sites, site, page && slug),
     untranslated: untranslatedIn(sites, site),
+    versions: versionsOf(editions, edition, site, page && slug),
     assets: { head, search: search(site) },
   };
-  if (route.kind === "home" || `${slug}/` === site.folder) {
+  const isHome = slug === "" || `${slug}/` === site.folder;
+  if (route.kind === "home" || isHome) {
     const { home, description } = site;
     return { status: 200, html: homePage({ ...shared, home, description }) };
   }
@@ -305,6 +317,19 @@ export function folio(input: FolioOptions = {}): Plugin {
   const own = (file: string) =>
     Boolean(config.publicDir && existsSync(join(config.publicDir, file)));
 
+  // A git ref's manual does not change, so a server reads the older versions once.
+  let versions: Promise<Edition[]> | undefined;
+
+  async function loadEditions(): Promise<Editions> {
+    const { root, base, cacheDir } = config;
+    versions ??= loadVersions(root, options, base, join(cacheDir, "folio"));
+    const [current, older] = await Promise.all([
+      loadCurrent(root, options, base),
+      versions,
+    ]);
+    return [current, ...older];
+  }
+
   async function serve(
     server: ViteDevServer,
     url: string,
@@ -324,15 +349,19 @@ export function folio(input: FolioOptions = {}): Plugin {
     const search =
       path.startsWith(config.base) && path.endsWith("/search.json");
     if (!route && !wanted && !search) return null;
-    const sites = await loadSites(config.root, options, config.base);
-    const searched = sites.find(({ routes }) => routes.search === path);
+    const editions = await loadEditions();
+    const searched = editions
+      .flatMap(({ sites }) => sites)
+      .find(({ routes }) => routes.search === path);
     if (searched) {
       const type = "application/json; charset=utf-8";
       return { status: 200, type, body: searchIndex(searched) };
     }
     if (wanted) {
-      const file = sites
-        .flatMap((site) => agentFiles(site, options))
+      const file = editions
+        .flatMap((edition) =>
+          edition.sites.flatMap((site) => agentFiles(site, edition.options)),
+        )
         .find((agent) => `${config.base}${agent.path}` === wanted);
       if (file) {
         const type = file.path.endsWith(".md")
@@ -343,11 +372,13 @@ export function folio(input: FolioOptions = {}): Plugin {
     }
     if (!route) return null;
     if (route.kind === "file") {
-      if (!sites.some(({ files }) => files.includes(route.path))) return null;
+      const { folder, dir, sites } = inFolder(editions, route.path);
+      const file = route.path.slice(folder.length);
+      if (!sites.some(({ files }) => files.includes(file))) return null;
       return {
         status: 200,
-        type: mediaTypes[extname(route.path).slice(1)] ?? "",
-        body: await readFile(join(config.root, options.docs, route.path)),
+        type: mediaTypes[extname(file).slice(1)] ?? "",
+        body: await readFile(join(dir, file)),
       };
     }
     // transformIndexHtml adds the base to these paths.
@@ -357,8 +388,7 @@ export function folio(input: FolioOptions = {}): Plugin {
     ].join("\n");
     const { status, html } = renderRoute(
       route,
-      sites,
-      options,
+      editions,
       head,
       (site) => site.routes.search,
     );
@@ -435,7 +465,9 @@ export function folio(input: FolioOptions = {}): Plugin {
         `<script type="module" src="${config.base}${entry.fileName}"></script>`,
         speculationRules(config.base),
       ].join("\n");
-      const sites = await loadSites(config.root, options, config.base);
+      const editions = await loadEditions();
+      // A tag cannot be fixed, so only the current manual's links and islands are checked.
+      const [{ sites }] = editions;
       const sourcePages = sites.flatMap((site) =>
         pagesByFile(site, options.docs),
       );
@@ -477,32 +509,40 @@ export function folio(input: FolioOptions = {}): Plugin {
           );
         }
       }
-      const files = [...new Set(sites.flatMap((site) => site.files))];
-      const sources = await Promise.all(
-        files.map((file) => readFile(join(config.root, options.docs, file))),
+      const files = editions.flatMap((edition) =>
+        [...new Set(edition.sites.flatMap((site) => site.files))].map(
+          (file) => ({
+            path: `docs/${edition.folder}${file}`,
+            source: join(edition.dir, file),
+          }),
+        ),
       );
-      files.forEach((file, i) => emit(`docs/${file}`, sources[i]!));
+      const sources = await Promise.all(
+        files.map(({ source }) => readFile(source)),
+      );
+      files.forEach(({ path }, i) => emit(path, sources[i]!));
       if (config.base.startsWith("/") && !own("_headers")) {
         emit("_headers", cacheHeaders(config.base, config.build.assetsDir));
       }
       // GitHub Pages runs Jekyll on a branch without it, which renders the .md files.
       if (!own(".nojekyll")) emit(".nojekyll", "");
       const search = new Map<Site, string>();
-      for (const site of sites) {
-        for (const file of agentFiles(site, options)) {
-          if (!own(file.path)) emit(file.path, file.body);
+      for (const edition of editions) {
+        for (const site of edition.sites) {
+          for (const file of agentFiles(site, edition.options)) {
+            if (!own(file.path)) emit(file.path, file.body);
+          }
+          const index = searchIndex(site);
+          const indexFile = searchFile(config.build.assetsDir, index);
+          emit(indexFile, index);
+          search.set(site, `${config.base}${indexFile}`);
         }
-        const index = searchIndex(site);
-        const indexFile = searchFile(config.build.assetsDir, index);
-        emit(indexFile, index);
-        search.set(site, `${config.base}${indexFile}`);
       }
       const render = (route: Route) =>
-        renderRoute(route, sites, options, head, (site) => search.get(site))
-          .html;
+        renderRoute(route, editions, head, (site) => search.get(site)).html;
       emit("index.html", render({ kind: "home" }));
       emit("404.html", render({ kind: "missing" }));
-      for (const slug of sites.flatMap(slugsOf)) {
+      for (const slug of editions.flatMap(slugsOf)) {
         const html = render({ kind: "page", slug });
         emit(`docs/${slug}/index.html`, html);
         emit(`docs/${slug}.html`, html);
@@ -520,7 +560,7 @@ export function folio(input: FolioOptions = {}): Plugin {
     },
     async writeBundle({ dir }) {
       if (!process.env.VERCEL || !dir || !config.base.startsWith("/")) return;
-      const sites = await loadSites(config.root, options, config.base);
+      const editions = await loadEditions();
       writeVercelOutput(
         process.cwd(),
         dir,
@@ -528,7 +568,7 @@ export function folio(input: FolioOptions = {}): Plugin {
         vercelRoutes(
           config.base,
           config.build.assetsDir,
-          sites.flatMap(slugsOf),
+          editions.flatMap(slugsOf),
         ),
       );
     },
