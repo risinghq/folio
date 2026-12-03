@@ -37,6 +37,7 @@ then adds search and the [islands](islands.md).
 | [`src/hosts.ts`](../src/hosts.ts)       | The files and routes a host needs.                     |
 | [`src/manual.ts`](../src/manual.ts)     | The order and groups of the pages.                     |
 | [`src/markdown.ts`](../src/markdown.ts) | Markdown to HTML.                                      |
+| [`src/links.ts`](../src/links.ts)       | Where a link or an image of a page points.             |
 | [`src/layers.ts`](../src/layers.ts)     | The drawing of a layers figure.                        |
 | [`src/layout.ts`](../src/layout.ts)     | The HTML document around an article.                   |
 | [`src/client`](../src/client)           | The browser script, the islands and the search.        |

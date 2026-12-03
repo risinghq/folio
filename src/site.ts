@@ -1,11 +1,13 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { unescape } from "node:querystring";
 
 import { imageSize } from "image-size";
 
 import { commitDates } from "./checkout.ts";
 import type { Routes } from "./layout.ts";
+import type { LinkContext } from "./links.ts";
 import { readManual, type PageEntry } from "./manual.ts";
 import { renderPage, type RenderedPage } from "./markdown.ts";
 import { repositoryFileUrl, type ResolvedOptions } from "./options.ts";
@@ -18,6 +20,8 @@ export interface Site {
   /** `index.md` of the docs folder: the home page, when it exists. */
   home?: RenderedPage;
   homeSource?: string;
+  /** How a link on any of the pages resolves. */
+  links: LinkContext;
   /** Every docs folder file a page or the home page shows. */
   files: string[];
   /** The date, `YYYY-MM-DD`, each docs folder file was last committed. */
@@ -47,11 +51,6 @@ function readImageSize(
   return { width, height };
 }
 
-/** A docs folder file on the repository's web host, or its bare name with no repository. */
-export function docsSourceUrl(options: ResolvedOptions, file: string): string {
-  return repositoryFileUrl(options, "blob", file) ?? file;
-}
-
 /** Reads the docs folder's index and renders every page it lists, and the home page. */
 export async function loadSite(
   root: string,
@@ -64,12 +63,16 @@ export async function loadSite(
     await readFile(join(dir, "README.md"), "utf8"),
     indexPath,
   );
-  const sourceUrl = (file: string) => docsSourceUrl(options, file);
-  const context = {
+  const links: LinkContext = {
     pages,
     pageUrl: routes.page,
-    sourceUrl,
     fileUrl: routes.file,
+    siteUrl: (path) => `${routes.home}${path}`,
+    hasFile: (file) => existsSync(join(dir, unescape(file))),
+    sourceUrl: (file) => repositoryFileUrl(options, "blob", file),
+  };
+  const context = {
+    ...links,
     imageSize: (file: string) => readImageSize(dir, file),
   };
   const sources = await Promise.all(
@@ -107,6 +110,7 @@ export async function loadSite(
     sources: sourceMap,
     home,
     homeSource,
+    links,
     files,
     updated: commitDates(dir),
   };

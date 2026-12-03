@@ -1,5 +1,3 @@
-import { posix } from "node:path";
-
 import {
   Marked,
   type Token,
@@ -9,7 +7,13 @@ import {
 
 import { fenceLanguage, highlightFence } from "./code.ts";
 import { layerStack } from "./layers.ts";
-import type { PageEntry } from "./manual.ts";
+import {
+  resolveAsset,
+  resolveLink,
+  rewriteHtml,
+  type LinkContext,
+  type LinkTarget,
+} from "./links.ts";
 
 export interface Heading {
   id: string;
@@ -28,18 +32,13 @@ export interface RenderedPage {
   headings: Heading[];
   /** The island names the page mounts, in order. */
   islands: string[];
-  /** The docs folder's files the page's images show, relative to the folder. */
+  /** The docs folder's images the page shows or links to, relative to the folder. */
   files: string[];
+  /** The links that work only if the site serves `path`, as the page writes them. */
+  siteLinks: { href: string; path: string }[];
 }
 
-export interface RenderContext {
-  pages: PageEntry[];
-  /** The route of a manual page. */
-  pageUrl: (slug: string) => string;
-  /** Where a link to a file the site does not serve points, such as GitHub. */
-  sourceUrl: (file: string) => string;
-  /** The URL the site serves a file of the docs folder at. */
-  fileUrl: (file: string) => string;
+export interface RenderContext extends LinkContext {
   /**
    * The pixel size of a docs folder image. The `<img>` carries it so the page
    * keeps the image's space before it loads.
@@ -47,25 +46,6 @@ export interface RenderContext {
   imageSize?: (file: string) => { width: number; height: number };
   /** Renders a paragraph of nothing but links as a row of buttons. */
   actions?: boolean;
-  /** The slug of the page being rendered. Relative links resolve from its folder. */
-  slug?: string;
-}
-
-/** An image path inside the docs folder, such as `shots/home.png`. */
-export const docsFile =
-  /^(?:\.\/)?((?:[\w-]+\/)*[\w-]+\.(?:png|jpe?g|gif|svg|webp|avif))$/;
-
-const external = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
-
-/** A relative path as seen from the docs folder, from the page `slug`. */
-function fromPage(path: string, slug = "index"): string {
-  return posix.join(posix.dirname(slug), path);
-}
-
-/** The docs folder image a page's image `href` shows, or none. */
-export function docsImage(href: string, slug?: string): string | undefined {
-  if (external.test(href) || href.startsWith("/")) return undefined;
-  return docsFile.exec(fromPage(href, slug))?.[1];
 }
 
 const frontmatterBlock = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
@@ -229,34 +209,6 @@ function plain(text: string): string {
     .trim();
 }
 
-/**
- * A link to a manual page becomes `pageUrl` of its slug. A link to a `.md`
- * file the manual does not list, or to any path outside the docs folder, goes
- * to `sourceUrl`. Any other link stays. A relative link resolves from the page's folder, and a link that starts
- * with `/` from the docs folder, with or without `.md`, as VitePress reads
- * it.
- */
-export function rewriteHref(
-  href: string,
-  context: Pick<RenderContext, "pages" | "pageUrl" | "sourceUrl" | "slug">,
-): string {
-  if (external.test(href) || href.startsWith("#")) return href;
-  const at = href.indexOf("#");
-  const path = at === -1 ? href : href.slice(0, at);
-  const hash = at === -1 ? "" : href.slice(at);
-  const file = path.startsWith("/")
-    ? posix.normalize(path.slice(1))
-    : fromPage(path, context.slug);
-  const name = file.replace(/\.(?:md|html)$/, "").replace(/\/$/, "");
-  const page = [name, `${name}/index`].find((slug) =>
-    context.pages.some((entry) => entry.slug === slug),
-  );
-  if (page) return `${context.pageUrl(page)}${hash}`;
-  if (file.endsWith(".md") || file.startsWith(".."))
-    return `${context.sourceUrl(file)}${hash}`;
-  return href;
-}
-
 /** A code block's label: its `[file]`, or else its language. */
 function codeLabel(info: string | undefined): string {
   return /\[([^\]]+)\]/.exec(info ?? "")?.[1] ?? fenceLanguage(info);
@@ -277,9 +229,20 @@ export async function renderPage(
   const headings: Heading[] = [];
   const islands: string[] = [];
   const files: string[] = [];
+  const siteLinks: RenderedPage["siteLinks"] = [];
   let title = "";
   let summary = "";
   let groups = 0;
+
+  /** Notes what a link needs the site to serve. */
+  function track(href: string, target: LinkTarget): LinkTarget {
+    const { file, sitePath } = target;
+    if (file && !files.includes(file)) files.push(file);
+    if (sitePath !== undefined) siteLinks.push({ href, path: sitePath });
+    return target;
+  }
+  const linkTo = (href: string) => track(href, resolveLink(href, context));
+  const assetAt = (href: string) => track(href, resolveAsset(href, context));
 
   function codeFigure(token: Tokens.Code): string {
     const html = highlighted.get(token);
@@ -337,15 +300,20 @@ export async function renderPage(
       },
       html({ text }: Tokens.HTML | Tokens.Tag) {
         const island = islandComment.exec(text.trim())?.[1];
-        if (!island) return text;
+        if (!island)
+          return rewriteHtml(
+            text,
+            (href) => linkTo(href).url,
+            (href) => assetAt(href).url,
+          );
         islands.push(island);
         return `${islandElement(island)}\n`;
       },
       link({ href, title: linkTitle, tokens }: Tokens.Link) {
-        const target = rewriteHref(href, context);
-        const offsite = /^https?:/.test(target);
+        const { url } = linkTo(href);
+        const offsite = /^https?:/.test(url);
         const attrs = [
-          `href="${escapeHtml(target)}"`,
+          `href="${escapeHtml(url)}"`,
           linkTitle ? `title="${escapeHtml(linkTitle)}"` : "",
           offsite ? 'rel="noreferrer"' : "",
         ]
@@ -354,11 +322,10 @@ export async function renderPage(
         return `<a ${attrs}>${this.parser.parseInline(tokens)}</a>`;
       },
       image({ href, title: imageTitle, text }: Tokens.Image) {
-        const file = docsImage(href, context.slug);
-        if (file && !files.includes(file)) files.push(file);
+        const { url, file } = assetAt(href);
         const size = file ? context.imageSize?.(file) : undefined;
         const attrs = [
-          `src="${escapeHtml(file ? context.fileUrl(file) : href)}"`,
+          `src="${escapeHtml(url)}"`,
           `alt="${escapeHtml(text)}"`,
           imageTitle ? `title="${escapeHtml(imageTitle)}"` : "",
           size ? `width="${size.width}" height="${size.height}"` : "",
@@ -468,5 +435,6 @@ export async function renderPage(
     headings,
     islands,
     files,
+    siteLinks,
   };
 }

@@ -17,6 +17,8 @@ const context = {
   sourceUrl: (file: string) =>
     `https://github.com/o/r/blob/master/docs/${file}`,
   fileUrl: (file: string) => `/base/docs/${file}`,
+  siteUrl: (path: string) => `/base/${path}`,
+  hasFile: (file: string) => file === "changelog.md",
 };
 const page = await renderPage(markdown, context);
 
@@ -214,6 +216,7 @@ const nested = await renderPage(
       { slug: "guide/writing", title: "Writing pages" },
     ],
     sourceUrl: (file: string) => `source:${file}`,
+    hasFile: (file: string) => file === "../vite.config.ts",
     slug: "guide/writing",
   },
 );
@@ -234,7 +237,7 @@ describe("a page in a folder", () => {
     expect(hrefs).toEqual([
       "/base/docs/getting-started",
       "/base/docs/create-thing#options",
-      "source:../LICENSE",
+      "source:../vite.config.ts",
       "/base/docs/create-thing",
     ]);
   });

@@ -244,6 +244,7 @@ describe("a page whose site has no address", () => {
         headings: [],
         islands: [],
         files: [],
+        siteLinks: [],
       },
       assets: { head: "" },
     });
