@@ -1,15 +1,11 @@
 import { Marked, type Token, type Tokens } from "marked";
 
 import type { Routes } from "./layout.ts";
+import { resolveAsset, resolveLink, rewriteHtml } from "./links.ts";
 import { groupPages } from "./manual.ts";
-import {
-  docsImage,
-  islandComment,
-  rewriteHref,
-  splitFrontmatter,
-} from "./markdown.ts";
+import { islandComment, splitFrontmatter } from "./markdown.ts";
 import type { ResolvedOptions } from "./options.ts";
-import { docsSourceUrl, type Site } from "./site.ts";
+import type { Site } from "./site.ts";
 
 /** A path as a full URL when the site's address is known, else as it is. */
 function link(routes: Routes, path: string): string {
@@ -31,10 +27,20 @@ function portable(
   slug?: string,
 ): string {
   const context = {
-    pages: site.pages,
+    ...site.links,
     pageUrl: (page: string) => link(routes, routes.markdown(page)),
-    sourceUrl: (file: string) => docsSourceUrl(options, file),
+    fileUrl: (file: string) => link(routes, routes.file(file)),
+    siteUrl: (path: string) => link(routes, `${routes.home}${path}`),
     slug,
+  };
+  const linkTo = (href: string) => resolveLink(href, context).url;
+  const assetAt = (href: string) => resolveAsset(href, context).url;
+  const rewrite = (token: Token): string => {
+    if (token.type === "html") return rewriteHtml(token.raw, linkTo, assetAt);
+    if (token.type !== "link" && token.type !== "image") return token.raw;
+    const { href } = token as Tokens.Link | Tokens.Image;
+    const target = token.type === "image" ? assetAt(href) : linkTo(href);
+    return token.raw.replace(`](${href}`, () => `](${target}`);
   };
   const marked = new Marked();
   return marked
@@ -48,15 +54,10 @@ function portable(
       let raw = block.raw;
       let from = 0;
       marked.walkTokens([block], (token: Token) => {
-        if (token.type !== "link" && token.type !== "image") return;
-        const { href } = token as Tokens.Link | Tokens.Image;
-        const file = token.type === "image" ? docsImage(href, slug) : null;
-        const target = file
-          ? link(routes, routes.file(file))
-          : rewriteHref(href, context);
+        const rewritten = rewrite(token);
+        if (rewritten === token.raw) return;
         const at = raw.indexOf(token.raw, from);
-        if (at === -1 || target === href) return;
-        const rewritten = token.raw.replace(`](${href}`, `](${target}`);
+        if (at === -1) return;
         raw = raw.slice(0, at) + rewritten + raw.slice(at + token.raw.length);
         from = at + rewritten.length;
       });

@@ -5,7 +5,7 @@ outline: deep
 ---
 
 See [the start](../getting-started.md), [createThing](/create-thing#options) and
-the [license](../../LICENSE).
+the [config](../../vite.config.ts).
 
 > [!WARNING]
 > Mind the gap.

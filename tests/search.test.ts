@@ -10,6 +10,8 @@ const context = {
   pageUrl: (slug: string) => `/docs/${slug}`,
   sourceUrl: (file: string) => file,
   fileUrl: (file: string) => `/docs/${file}`,
+  siteUrl: (path: string) => `/${path}`,
+  hasFile: () => false,
 };
 
 const source = `# Motion

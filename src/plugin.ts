@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { dirname, extname, isAbsolute, join, resolve } from "node:path";
+import { dirname, extname, isAbsolute, join, posix, resolve } from "node:path";
+import { unescape } from "node:querystring";
 
 import type { Plugin, ResolvedConfig, Rolldown, ViteDevServer } from "vite";
 
@@ -17,7 +18,8 @@ import {
   type Assets,
   type Routes,
 } from "./layout.ts";
-import { docsFile, escapeHtml } from "./markdown.ts";
+import { docsFile } from "./links.ts";
+import { escapeHtml, type RenderedPage } from "./markdown.ts";
 import { markdownPath, pageRoute, prefersMarkdown } from "./negotiate.ts";
 import { renderCard } from "./og.ts";
 import {
@@ -249,16 +251,12 @@ function agentPath(path: string, base: string): boolean {
   );
 }
 
-/** Each page's docs-relative source, with the islands it places. */
-function placedIslands(site: Site, docs: string): Map<string, string[]> {
-  const placed = new Map(
-    [...site.rendered].map(([slug, page]) => [
-      join(docs, `${slug}.md`),
-      page.islands,
-    ]),
+/** The home page and every manual page, by source file. */
+function pagesByFile(site: Site, docs: string): [string, RenderedPage][] {
+  const pages = [...site.rendered].map(
+    ([slug, page]): [string, RenderedPage] => [join(docs, `${slug}.md`), page],
   );
-  if (site.home) placed.set(join(docs, "index.md"), site.home.islands);
-  return placed;
+  return site.home ? [...pages, [join(docs, "index.md"), site.home]] : pages;
 }
 
 export function folio(input: FolioOptions = {}): Plugin {
@@ -425,9 +423,13 @@ export function folio(input: FolioOptions = {}): Plugin {
       ].join("\n");
       const routes = routesFor(config.base, options.url);
       const site = await loadSite(config.root, options, routes);
+      const sourcePages = pagesByFile(site, options.docs);
       const exported = await islandNames(this);
       const missing = exported
-        ? missingIslands(placedIslands(site, options.docs), exported)
+        ? missingIslands(
+            new Map(sourcePages.map(([file, page]) => [file, page.islands])),
+            exported,
+          )
         : [];
       if (missing.length > 0) {
         const lacks = options.islands
@@ -439,8 +441,11 @@ export function folio(input: FolioOptions = {}): Plugin {
             .join("\n"),
         );
       }
-      const emit = (fileName: string, source: string | Uint8Array) =>
+      const emitted = new Set(Object.keys(bundle));
+      const emit = (fileName: string, source: string | Uint8Array) => {
+        emitted.add(fileName);
         this.emitFile({ type: "asset", fileName, source });
+      };
       for (const icon of icons) if (!own(icon.file)) emit(icon.file, icon.body);
       if (options.url) {
         if (!own("sitemap.xml")) emit("sitemap.xml", sitemap(routes, site));
@@ -495,6 +500,16 @@ export function folio(input: FolioOptions = {}): Plugin {
         emit(`docs/${page.slug}/index.html`, html);
         emit(`docs/${page.slug}.html`, html);
       }
+      const serves = (path: string) =>
+        [path, `${path}.html`, posix.join(path, "index.html")].some(
+          (file) => emitted.has(file) || own(file),
+        );
+      const dead = sourcePages.flatMap(([file, page]) =>
+        page.siteLinks
+          .filter(({ path }) => !serves(unescape(path)))
+          .map(({ href }) => `${file}: nothing to serve at ${href}`),
+      );
+      if (dead.length > 0) this.error(dead.join("\n"));
     },
     async writeBundle({ dir }) {
       if (!process.env.VERCEL || !dir || !config.base.startsWith("/")) return;
