@@ -7,12 +7,15 @@ import type { Search } from "./search.ts";
 export type Islands = Record<string, () => Promise<{ default: Component }>>;
 
 const themeKey = "folio-theme";
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 async function copy(
   button: HTMLButtonElement,
   text: string | Promise<string>,
 ): Promise<void> {
-  const label = button.textContent;
+  // A button with an icon keeps it and changes only its text.
+  const caption = button.querySelector("span") ?? button;
+  const label = caption.textContent;
   // Safari copies only inside the click, so the write starts before the text
   // arrives and a ClipboardItem waits on it.
   await (typeof text === "string"
@@ -24,8 +27,8 @@ async function copy(
           ),
         }),
       ]));
-  button.textContent = "Copied";
-  setTimeout(() => (button.textContent = label), 1500);
+  caption.textContent = "Copied";
+  setTimeout(() => (caption.textContent = label), 1500);
 }
 
 async function fetchText(url: string): Promise<string> {
@@ -74,12 +77,17 @@ function setupTheme(): void {
   )) {
     button.addEventListener("click", () => {
       const next = root.dataset.theme === "dark" ? "light" : "dark";
-      root.dataset.theme = next;
       try {
         localStorage.setItem(themeKey, next);
       } catch {
         // Storage is off in private modes; the choice lasts this page.
       }
+      // A view transition cross-fades the whole page, so no part of it
+      // changes colour ahead of the rest.
+      const switchTheme = () => (root.dataset.theme = next);
+      if (document.startViewTransition && !reducedMotion.matches)
+        document.startViewTransition(switchTheme);
+      else switchTheme();
     });
   }
 }

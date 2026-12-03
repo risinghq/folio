@@ -17,7 +17,8 @@ describe("the client entry", () => {
       .map((line) => /"([^"]+)"/.exec(line)?.[1]);
     const offenders = specifiers.filter(
       (s) =>
-        s === undefined || (!isAbsolute(s) && !s.startsWith("@risinghq/folio")),
+        s === undefined ||
+        (!isAbsolute(s) && !/^(?:@risinghq|virtual:)\/?folio/.test(s)),
     );
     expect(offenders).toEqual([]);
   });

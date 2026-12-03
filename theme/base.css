@@ -60,7 +60,8 @@ output {
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
-  *::after {
+  *::after,
+  *::backdrop {
     transition-duration: 0.01ms !important;
   }
 }

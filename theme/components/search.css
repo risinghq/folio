@@ -10,10 +10,22 @@
   border: 1px solid var(--line);
   border-radius: var(--r-md);
   cursor: pointer;
+  transition:
+    color 0.15s,
+    border-color 0.15s,
+    transform 0.12s var(--ease);
 }
 .search-button:hover {
   color: var(--muted);
   border-color: var(--faint);
+}
+.search-button:active {
+  transform: scale(0.97);
+}
+.search-button .glyph {
+  flex: none;
+  width: 16px;
+  height: 16px;
 }
 .search-button kbd {
   margin-left: 24px;
@@ -22,26 +34,19 @@
   border: 1px solid var(--line);
   border-radius: var(--r-xs);
 }
-/* A magnifier: a ring and its handle. */
-.search-icon {
-  position: relative;
-  width: 11px;
-  height: 11px;
-  border: 1.5px solid currentColor;
-  border-radius: 50%;
-}
-.search-icon::after {
-  content: "";
-  position: absolute;
-  right: -4px;
-  bottom: -3px;
-  width: 5px;
-  height: 1.5px;
-  background: currentColor;
-  transform: rotate(45deg);
-}
-
+/*
+ * The dialog drops in from just above and fades, and leaves faster than it
+ * came. `display` and `overlay` transition discretely, so the closing dialog
+ * stays in the top layer until it has faded.
+ */
 .search-dialog {
+  opacity: 0;
+  transform: translateY(-8px) scale(0.98);
+  transition:
+    opacity 0.12s,
+    transform 0.12s var(--ease),
+    display 0.12s allow-discrete,
+    overlay 0.12s allow-discrete;
   width: min(640px, calc(100vw - 32px));
   max-height: min(560px, calc(100dvh - 128px));
   margin: 96px auto auto;
@@ -55,9 +60,30 @@
 }
 .search-dialog[open] {
   display: flex;
+  opacity: 1;
+  transform: none;
+  transition-duration: 0.2s;
+}
+@starting-style {
+  .search-dialog[open] {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
 }
 .search-dialog::backdrop {
+  background: transparent;
+  transition:
+    background-color 0.2s,
+    display 0.2s allow-discrete,
+    overlay 0.2s allow-discrete;
+}
+.search-dialog[open]::backdrop {
   background: var(--scrim);
+}
+@starting-style {
+  .search-dialog[open]::backdrop {
+    background: transparent;
+  }
 }
 .search-bar {
   display: flex;
@@ -105,7 +131,6 @@
 }
 .search-results [aria-selected] a {
   background: var(--raised);
-  box-shadow: inset 2px 0 var(--accent);
 }
 .search-trail {
   font: 12px var(--mono);

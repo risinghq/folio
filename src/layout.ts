@@ -1,3 +1,4 @@
+import { glyph } from "./glyphs.ts";
 import { groupPages, type PageEntry } from "./manual.ts";
 import {
   escapeHtml,
@@ -129,7 +130,7 @@ const pageNumber = (index: number) => String(index + 1).padStart(2, "0");
 
 function searchButton(assets: Assets): string {
   return assets.search
-    ? `<button class="search-button" type="button" data-search="${escapeHtml(assets.search)}" aria-keyshortcuts="/ Control+K" aria-label="Search the manual"><span class="search-icon" aria-hidden="true"></span><span class="search-label">Search</span><kbd aria-hidden="true">/</kbd></button>`
+    ? `<button class="search-button" type="button" data-search="${escapeHtml(assets.search)}" aria-keyshortcuts="/ Control+K" aria-label="Search the manual">${glyph("search")}<span class="search-label">Search</span><kbd aria-hidden="true">/</kbd></button>`
     : "";
 }
 
@@ -256,9 +257,20 @@ function askLinks(markdownUrl: string | undefined): string {
   return chats
     .map(
       ([name, href]) =>
-        `<a href="${escapeHtml(href!)}" target="_blank" rel="noreferrer">Ask ${name}</a>`,
+        `<a href="${escapeHtml(href!)}" target="_blank" rel="noreferrer">${glyph("message")}Ask ${name}${glyph("arrowUpRight")}</a>`,
     )
     .join("");
+}
+
+/**
+ * Copy page, and a menu of the page's other forms. The menu is a popover, so
+ * it opens, dismisses and returns focus without script.
+ */
+function pageActions(
+  markdown: string,
+  markdownUrl: string | undefined,
+): string {
+  return `<div class="page-actions"><button class="copy-page" type="button" data-markdown="${markdown}">${glyph("copy")}<span>Copy page</span></button><button class="page-menu-toggle" type="button" popovertarget="page-menu" aria-label="More ways to read this page">${glyph("chevronDown")}</button><div class="page-menu" id="page-menu" popover><a href="${markdown}">${glyph("markdown")}View as Markdown</a>${askLinks(markdownUrl)}</div></div>`;
 }
 
 const dateFormat = new Intl.DateTimeFormat("en", {
@@ -272,12 +284,18 @@ function updatedLine(date: string | undefined): string {
   return `<p class="doc-updated">Last updated <time datetime="${date}">${shown}</time></p>`;
 }
 
+/** Where the page comes from: its source to edit and its last change. */
+function pageMeta(editUrl: string | undefined, updated?: string): string {
+  const edit = editUrl
+    ? `<a class="doc-edit" href="${escapeHtml(editUrl)}" rel="noreferrer">${glyph("pencil")}Edit this page</a>`
+    : "";
+  const meta = edit + updatedLine(updated);
+  return meta ? `<div class="doc-meta">${meta}</div>` : "";
+}
+
 export function manualPage(input: ManualPageInput): string {
   const { options, routes, pages, slug, page } = input;
   const editUrl = repositoryFileUrl(options, "edit", `${slug}.md`);
-  const edit = editUrl
-    ? `<a href="${escapeHtml(editUrl)}" rel="noreferrer">Edit this page on GitHub</a>`
-    : "";
   const index = pages.findIndex((entry) => entry.slug === slug);
   const number = pageNumber(index);
   const first = routes.page(pages[0]?.slug ?? "");
@@ -287,13 +305,13 @@ export function manualPage(input: ManualPageInput): string {
 <div class="doc-layout">
 ${sidebar(pages, slug, routes)}
 <main id="content" class="doc">
-<p class="crumb"><a href="${first}">Manual</a> / ${number}</p>
+<div class="doc-head"><p class="crumb"><a href="${first}">Manual</a> / ${number}</p>${pageActions(markdown, routes.absolute(markdown))}</div>
 ${inlineToc(page)}
 <h1>${escapeHtml(page.title)}</h1>
 <article class="prose">
 ${page.html}
 </article>
-<footer class="doc-footer">${pager(pages, index, routes)}<p class="doc-source"><button class="copy-page" type="button" data-markdown="${markdown}">Copy as Markdown</button><a href="${markdown}">View as Markdown</a>${askLinks(routes.absolute(markdown))}${edit}</p>${updatedLine(input.updated)}</footer>
+<footer class="doc-footer">${pageMeta(editUrl, input.updated)}${pager(pages, index, routes)}</footer>
 </main>
 ${rail(page)}
 </div>

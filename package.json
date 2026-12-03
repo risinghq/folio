@@ -54,6 +54,7 @@
     "@resvg/resvg-js": "^2.6.2",
     "@shikijs/langs": "^4.6.0",
     "@shikijs/transformers": "^4.6.0",
+    "culori": "^4.0.2",
     "image-size": "^2.1.0",
     "marked": "^18.2.0",
     "minisearch": "^7.2.0",
@@ -62,6 +63,7 @@
   },
   "devDependencies": {
     "@solidjs/web": "^2.0.0-rc.21",
+    "@types/culori": "^4.0.1",
     "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.7",
     "jsdom": "^31.0.1",

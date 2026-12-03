@@ -24,6 +24,9 @@
   padding: 4px 0 4px 15px;
   color: var(--faint);
   border-left: 2px solid transparent;
+  transition:
+    color 0.15s,
+    border-color 0.2s;
 }
 .toc li[data-depth="3"] a {
   padding-left: 27px;

@@ -10,10 +10,123 @@
   max-width: 812px;
   padding: 48px 72px 96px;
 }
-.crumb {
+.doc-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
   margin: 0 0 12px;
+}
+.crumb {
+  margin: 0;
   font: 12.5px var(--mono);
   color: var(--faint);
+}
+
+/* Copy page and its menu, one control split in two. */
+.page-actions {
+  display: inline-flex;
+  flex: none;
+  margin-left: auto;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  anchor-name: --page-actions;
+}
+.page-actions > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  font: 500 13px var(--font);
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  transition:
+    color 0.15s,
+    background-color 0.15s;
+}
+.page-actions > button:hover,
+.page-menu-toggle:has(+ :popover-open) {
+  color: var(--text);
+  background: var(--raised);
+}
+.copy-page {
+  border-radius: calc(var(--r-md) - 1px) 0 0 calc(var(--r-md) - 1px);
+}
+.page-actions > .page-menu-toggle {
+  padding: 0 6px;
+  border-left: 1px solid var(--line);
+  border-radius: 0 calc(var(--r-md) - 1px) calc(var(--r-md) - 1px) 0;
+}
+.page-actions .glyph {
+  width: 15px;
+  height: 15px;
+}
+.page-menu-toggle .glyph {
+  transition: transform 0.2s var(--ease);
+}
+.page-menu-toggle:has(+ :popover-open) .glyph {
+  transform: rotate(180deg);
+}
+
+/* It grows from the corner under the control, and leaves faster than it came. */
+.page-menu {
+  position-anchor: --page-actions;
+  position-area: bottom span-left;
+  position-try-fallbacks: flip-block;
+  inset: auto;
+  min-width: 216px;
+  margin: 6px 0;
+  padding: 4px;
+  font-size: 14px;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: 0 16px 40px -16px oklch(0 0 0 / 0.35);
+  transform-origin: top right;
+  opacity: 0;
+  transform: scale(0.96);
+  transition:
+    opacity 0.12s,
+    transform 0.12s var(--ease),
+    display 0.12s allow-discrete,
+    overlay 0.12s allow-discrete;
+}
+.page-menu:popover-open {
+  opacity: 1;
+  transform: none;
+  transition-duration: 0.18s;
+}
+@starting-style {
+  .page-menu:popover-open {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+.page-menu a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: var(--r-sm);
+}
+.page-menu a:hover {
+  color: var(--text);
+  background: var(--raised);
+}
+.page-menu .glyph {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--faint);
+}
+.page-menu .glyph:last-child:not(:first-child) {
+  width: 13px;
+  height: 13px;
+  margin-left: auto;
 }
 .crumb a:hover {
   color: var(--text);
@@ -32,26 +145,29 @@
   font-size: 14px;
   color: var(--muted);
 }
-.doc-source {
+.doc-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 20px;
-  margin: 24px 0 0;
+  align-items: center;
+  gap: 8px 24px;
+  margin-bottom: 24px;
 }
-.copy-page {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
+.doc-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: color 0.15s;
 }
-.doc-source > a:hover,
-.copy-page:hover {
+.doc-edit:hover {
   color: var(--text);
 }
+.doc-edit .glyph {
+  width: 16px;
+  height: 16px;
+}
 .doc-updated {
-  margin: 12px 0 0;
+  margin: 0 0 0 auto;
+  color: var(--faint);
 }
 
 @media (max-width: 1180px) {

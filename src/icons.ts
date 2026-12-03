@@ -4,6 +4,8 @@ import { extname } from "node:path";
 import { Resvg } from "@resvg/resvg-js";
 import { imageSize } from "image-size";
 
+import type { Accent } from "./theme.ts";
+
 /** A file the site serves at its base. */
 export interface IconFile {
   file: string;
@@ -25,7 +27,8 @@ export interface Logo {
  * colors it by its own color scheme, since an icon cannot read the page's
  * chosen theme.
  */
-const mark = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18"><style>rect{fill:oklch(0.74 0.15 55)}@media (prefers-color-scheme:light){rect{fill:oklch(0.57 0.178 40)}}</style><rect width="18" height="18" rx="5"/></svg>
+const mark = ({ light, dark }: Accent) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18"><style>rect{fill:${dark}}@media (prefers-color-scheme:light){rect{fill:${light}}}</style><rect width="18" height="18" rx="5"/></svg>
 `;
 
 export async function readLogo(path: string): Promise<Logo> {
@@ -68,10 +71,10 @@ function ico(png: Buffer, size: number): Buffer {
 }
 
 /** The tab and home-screen icons: the logo, or the accent square without one. */
-export function iconFiles(logo: Logo | undefined): IconFile[] {
+export function iconFiles(logo: Logo | undefined, accent: Accent): IconFile[] {
   const svg = { file: "favicon.svg", type: "image/svg+xml" };
   const vector = 'rel="icon" type="image/svg+xml"';
-  if (!logo) return [{ ...svg, body: mark, link: vector }];
+  if (!logo) return [{ ...svg, body: mark(accent), link: vector }];
   return [
     {
       file: "favicon.ico",

@@ -144,9 +144,9 @@ describe("the built site in a browser", () => {
     );
     await input.press("Enter");
     await expect.poll(() => page.evaluate(() => location.hash)).toBe("#deep");
-    await expect(page.locator(".search-dialog").isVisible()).resolves.toBe(
-      false,
-    );
+    await expect
+      .poll(() => page.locator(".search-dialog").isVisible())
+      .toBe(false);
   });
 
   it("closes the search on the first Escape, with a query typed", async () => {
@@ -154,9 +154,25 @@ describe("the built site in a browser", () => {
     await page.keyboard.press("Control+K");
     await page.locator(".search-dialog input").fill("dee");
     await page.keyboard.press("Escape");
-    await expect(page.locator(".search-dialog").isVisible()).resolves.toBe(
-      false,
+    await expect
+      .poll(() => page.locator(".search-dialog").isVisible())
+      .toBe(false);
+  });
+
+  it("opens the page menu under its control and closes it on Escape", async () => {
+    await page.goto(`${url}docs/getting-started`);
+    const menu = page.locator(".page-menu");
+    await page.click(".page-menu-toggle");
+    await expect.poll(() => menu.isVisible()).toBe(true);
+    await menu.evaluate((el) =>
+      Promise.all(el.getAnimations().map((animation) => animation.finished)),
     );
+    const control = (await page.locator(".page-actions").boundingBox())!;
+    const box = (await menu.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(control.y + control.height);
+    expect(box.x + box.width).toBeCloseTo(control.x + control.width, 0);
+    await page.keyboard.press("Escape");
+    await expect.poll(() => menu.isVisible()).toBe(false);
   });
 
   it("switches code tabs and copies a diff without its removed lines", async () => {

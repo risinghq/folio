@@ -1,6 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { createRequire } from "node:module";
 import { dirname, extname, isAbsolute, join, resolve } from "node:path";
 
 import type { Plugin, ResolvedConfig, Rolldown, ViteDevServer } from "vite";
@@ -28,10 +27,12 @@ import {
 } from "./options.ts";
 import { searchFile, searchIndex } from "./search.ts";
 import { loadSite, type Site } from "./site.ts";
+import { accentOf, fontsOf, themeCss } from "./theme.ts";
 
 const entryId = "virtual:folio/entry";
 const resolvedEntryId = `\0${entryId}`;
-const require = createRequire(import.meta.url);
+const themeId = "virtual:folio/theme.css";
+const resolvedThemeId = `\0${themeId}`;
 function islandsPath(root: string, islands: string): string {
   return isAbsolute(islands) ? islands : resolve(root, islands);
 }
@@ -40,12 +41,15 @@ export function entryModule(root: string, options: ResolvedOptions): string {
   const islands = options.islands
     ? `import islands from ${JSON.stringify(islandsPath(root, options.islands))};`
     : "const islands = {};";
-  const font = (name: string) =>
-    `import ${JSON.stringify(require.resolve(name))};`;
+  const { theme } = options;
+  const styles = [
+    ...fontsOf(theme, root).map((font) => font.css),
+    "@risinghq/folio/theme.css",
+    themeId,
+    ...(theme.css ? [resolve(root, theme.css)] : []),
+  ];
   return [
-    font("@fontsource-variable/figtree"),
-    font("@fontsource-variable/geist-mono"),
-    `import "@risinghq/folio/theme.css";`,
+    ...styles.map((file) => `import ${JSON.stringify(file)};`),
     `import { start } from "@risinghq/folio/client";`,
     islands,
     `start(islands);`,
@@ -113,13 +117,17 @@ const mediaTypes: Record<string, string> = {
 };
 
 /** Preloads the Latin text and code faces, which every page paints with first. */
-function fontPreloads(bundle: Rolldown.OutputBundle, base: string): string[] {
+function fontPreloads(
+  bundle: Rolldown.OutputBundle,
+  base: string,
+  fonts: string[],
+): string[] {
   return Object.values(bundle)
     .filter(
       (file) =>
         file.type === "asset" &&
-        /\/(?:figtree|geist-mono)-latin-wght-normal-[\w-]+\.woff2$/.test(
-          file.fileName,
+        fonts.some((name) =>
+          file.fileName.includes(`/${name}-latin-wght-normal-`),
         ),
     )
     .map(
@@ -296,7 +304,7 @@ export function folio(input: FolioOptions = {}): Plugin {
     accept: string | undefined,
   ): Promise<Response | null> {
     const path = decodeURIComponent(url.split(/[?#]/)[0] ?? "");
-    const icons = iconFiles(await logo());
+    const icons = iconFiles(await logo(), accentOf(options.theme));
     const icon = icons.find(
       ({ file }) => path === `${config.base}${file}` && !own(file),
     );
@@ -371,10 +379,12 @@ export function folio(input: FolioOptions = {}): Plugin {
       options = siteOptions(input, resolved.root);
     },
     resolveId(id) {
-      return id === entryId ? resolvedEntryId : null;
+      return id === entryId || id === themeId ? `\0${id}` : null;
     },
     load(id) {
-      return id === resolvedEntryId ? entryModule(config.root, options) : null;
+      if (id === resolvedEntryId) return entryModule(config.root, options);
+      if (id === resolvedThemeId) return themeCss(options.theme, config.root);
+      return null;
     },
     configureServer(server) {
       const docs = join(config.root, options.docs);
@@ -408,10 +418,12 @@ export function folio(input: FolioOptions = {}): Plugin {
         throw new Error("folio: the client entry was not built");
       const css = [...(entry.viteMetadata?.importedCss ?? [])];
       const mark = await logo();
-      const icons = iconFiles(mark);
+      const accent = accentOf(options.theme);
+      const icons = iconFiles(mark, accent);
+      const fonts = fontsOf(options.theme, config.root).map(({ name }) => name);
       const head = [
         iconLinks(config.base, icons),
-        ...fontPreloads(bundle, config.base),
+        ...fontPreloads(bundle, config.base, fonts),
         ...css.map(
           (file) => `<link rel="stylesheet" href="${config.base}${file}">`,
         ),
@@ -445,7 +457,7 @@ export function folio(input: FolioOptions = {}): Plugin {
         if (options.ogImage === undefined) {
           const drawn = cards(options, routes, site, mark);
           const images = await Promise.all(
-            drawn.map(({ card }) => renderCard(card)),
+            drawn.map(({ card }) => renderCard(card, accent.dark)),
           );
           drawn.forEach(({ path }, i) =>
             emit(path.slice(routes.home.length), images[i]!),
