@@ -27,7 +27,12 @@ function portable(
   const { routes } = site;
   const context = {
     ...site.links,
-    pageUrl: (page: string) => link(routes, routes.markdown(page)),
+    pageUrl: (page: string) =>
+      link(
+        routes,
+        site.rendered.has(page) ? routes.markdown(page) : routes.page(page),
+      ),
+    homeUrl: (folder: string) => link(routes, site.links.homeUrl(folder)),
     fileUrl: (file: string) => link(routes, routes.file(file)),
     siteUrl: (path: string) => link(routes, routes.site(path)),
     slug,

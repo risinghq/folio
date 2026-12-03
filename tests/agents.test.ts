@@ -235,8 +235,8 @@ describe("the dev server", () => {
     const html = await (
       await fetch(`${origin}/site/docs/guide/writing`)
     ).text();
-    expect(html).toContain('data-search="/site/search.json"');
-    const response = await fetch(`${origin}/site/search.json`);
+    expect(html).toContain('data-search="/site/docs/search.json"');
+    const response = await fetch(`${origin}/site/docs/search.json`);
     expect(response.headers.get("content-type")).toMatch(/^application\/json/);
     expect((await response.json()).documentCount).toBeGreaterThan(3);
   });

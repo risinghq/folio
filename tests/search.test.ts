@@ -8,6 +8,7 @@ import { pageSections } from "../src/search.ts";
 const context = {
   pages: [],
   pageUrl: (slug: string) => `/docs/${slug}`,
+  homeUrl: () => "/",
   sourceUrl: (file: string) => file,
   fileUrl: (file: string) => `/docs/${file}`,
   siteUrl: (path: string) => `/${path}`,

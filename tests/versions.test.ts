@@ -111,7 +111,7 @@ describe("a manual with an older version", () => {
     expect(read("docs/1.x/start.md")).toContain("The first way.");
   });
 
-  it("links a page to the same page in each version, or to its home page", () => {
+  it("links a page to the same page in each version", () => {
     const menu = (file: string) =>
       [...open(file).querySelectorAll("#versions a")].map((link) => [
         link.textContent,
@@ -122,15 +122,29 @@ describe("a manual with an older version", () => {
       ["1.x", "/docs/1.x/start"],
     ]);
     expect(menu("docs/1.x/lids.html")).toEqual([
-      ["2.0.0", "/"],
+      ["2.0.0Without this page", "/docs/lids"],
       ["1.x", "/docs/1.x/lids"],
     ]);
-    expect(menu("docs/es/start.html")[1]).toEqual(["1.x", "/docs/1.x"]);
+    // 1.x was never translated, so its English page is the same page.
+    expect(menu("docs/es/start.html")[1]).toEqual(["1.x", "/docs/1.x/start"]);
+  });
+
+  it("says a version has no such page, and links the version that has it", () => {
+    const page = open("docs/lids.html");
+    expect(page.querySelector("h1")?.textContent).toBe("Lids");
+    expect(href(page, ".prose .btn-primary")).toBe("/docs/1.x/lids");
+    expect(page.querySelector("meta[name=robots]")?.outerHTML).toContain(
+      "noindex",
+    );
+    expect(read("sitemap.xml")).not.toContain("lids");
+    const index = page.querySelector("[data-search]")!;
+    expect(read(index.getAttribute("data-search")!)).not.toContain("lids");
+    expect(read("llms.txt")).not.toContain("lids");
   });
 
   it("sends readers and search engines of an old page to the latest", () => {
     const old = open("docs/1.x/start.html");
-    expect(href(old, ".old-version a")).toBe("/docs/start");
+    expect(href(old, ".notice a")).toBe("/docs/start");
     expect(href(old, "link[rel=canonical]")).toBe(
       "https://example.com/docs/start",
     );
@@ -138,7 +152,7 @@ describe("a manual with an older version", () => {
     expect(href(open("docs/1.x/lids.html"), "link[rel=canonical]")).toBe(
       "https://example.com/docs/1.x/lids",
     );
-    expect(open("docs/start.html").querySelector(".old-version")).toBeNull();
+    expect(open("docs/start.html").querySelector(".notice")).toBeNull();
     expect(read("sitemap.xml")).not.toContain("1.x");
   });
 });

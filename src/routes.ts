@@ -7,15 +7,15 @@ export interface Routes {
   page: (slug: string) => string;
   /** A file of the docs folder, such as an image. */
   file: (path: string) => string;
-  /** A path of the site. The empty path is this version's home page. */
+  /** A path of the site. */
   site: (path: string) => string;
   /** A page's social card, or the home page's with no slug. */
   card: (slug?: string) => string;
   /** A page's Markdown file for agents, or the home page's with no slug. */
   markdown: (slug?: string) => string;
-  /** The index of the manual for agents, `llms.txt`. */
+  /** The index of this version's manual for agents, `llms.txt`. */
   llms: string;
-  /** Every page of the manual in one file, `llms-full.txt`. */
+  /** Every page of this version's manual in one file, `llms-full.txt`. */
   llmsFull: string;
   /** The dev server's search index. It is built on each request, so it has no hash. */
   search: string;
@@ -23,39 +23,45 @@ export interface Routes {
   absolute: (path: string) => string | undefined;
 }
 
-/**
- * A slug is a path in the docs folder, so it already carries its language's
- * `folder`, such as `es/`. The default language has none. An older version's
- * docs folder is served whole in its own folder, such as `1.x/`.
- */
+export interface RoutesOf {
+  /** The language's folder in the docs folder, such as `es/`, if it has one. */
+  folder?: string;
+  /** The folder an older version's docs folder is served in, such as `1.x/`. */
+  version?: string;
+  /** Whether this is the default language, whose home page is the site's. */
+  main?: boolean;
+}
+
+/** A slug is a path in the docs folder, so it already carries its language's folder. */
 export function routesFor(
   base: string,
   url?: string,
-  folder = "",
-  version = "",
+  { folder = "", version = "", main = true }: RoutesOf = {},
 ): Routes {
   const root = base.endsWith("/") ? base : `${base}/`;
   const docs = `${root}docs/${version}`;
-  const own = version || folder ? `${docs}${folder}` : root;
   const page = (slug: string) => `${docs}${slug}`;
-  const home = own === root ? root : own.slice(0, -1);
-  const homeSlug = folder ? folder.slice(0, -1) : undefined;
+  const isSiteHome = main && !version;
+  const agents = version ? docs : root;
+  const home = isSiteHome ? root : page(folder).slice(0, -1);
   return {
     root,
     home,
     page,
     file: page,
-    site: (path) =>
-      path || !version ? `${root}${path}` : docs.replace(/\/$/, ""),
-    card: (slug = homeSlug) =>
-      slug ? `${root}og/docs/${slug}.png` : `${root}og/index.png`,
+    site: (path) => `${root}${path}`,
+    card: (slug) => {
+      if (slug) return `${root}og/docs/${slug}.png`;
+      const name = isSiteHome ? "index" : `docs/${folder}`.slice(0, -1);
+      return `${root}og/${name}.png`;
+    },
     markdown: (slug) => {
       if (slug) return `${page(slug)}.md`;
-      return own === root ? `${root}index.md` : `${home}.md`;
+      return isSiteHome ? `${root}index.md` : `${home}.md`;
     },
-    llms: `${own}llms.txt`,
-    llmsFull: `${own}llms-full.txt`,
-    search: `${own}search.json`,
+    llms: `${agents}llms.txt`,
+    llmsFull: `${agents}llms-full.txt`,
+    search: `${docs}${folder}search.json`,
     absolute: (path) => (url ? new URL(path, url).href : undefined),
   };
 }

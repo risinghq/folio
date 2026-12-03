@@ -14,6 +14,7 @@ const context = {
     { slug: "create-thing", title: "createThing" },
   ],
   pageUrl: (slug: string) => `/base/docs/${slug}`,
+  homeUrl: () => "/base/",
   sourceUrl: (file: string) =>
     `https://github.com/o/r/blob/master/docs/${file}`,
   fileUrl: (file: string) => `/base/docs/${file}`,

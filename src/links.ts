@@ -8,6 +8,8 @@ export interface LinkContext {
   pageUrl: (slug: string) => string;
   /** The URL the site serves a file of the docs folder at. */
   fileUrl: (file: string) => string;
+  /** The home page of the language in a folder, such as `es/` or `""`. */
+  homeUrl: (folder: string) => string;
   /** The URL of a path under the site's home. */
   siteUrl: (path: string) => string;
   /** Whether a path, relative to the docs folder, exists in the checkout. */
@@ -16,9 +18,9 @@ export interface LinkContext {
   sourceUrl: (file: string) => string | undefined;
   /** The slug of the page the link is on. Relative links resolve from its folder. */
   slug?: string;
-  /** The folder of the page's language, such as `es/`. The default has none. */
+  /** The folder of the page's language, such as `es/`, if it has one. */
   folder?: string;
-  /** Every language's folder. A link to one goes to that language's home page. */
+  /** Every language's folder, the ones to look in first at the start. */
   folders?: string[];
 }
 
@@ -43,28 +45,29 @@ function split(href: string): { path: string; suffix: string } {
     : { path: href.slice(0, at), suffix: href.slice(at) };
 }
 
-/** A relative path as seen from the docs folder, from the page `slug`. */
-function fromPage(path: string, slug: string): string {
-  return posix.join(posix.dirname(slug), path);
+/** Where a link goes, as seen from the folder of the page's language. */
+function inLanguage(path: string, context: LinkContext): string {
+  const { folder = "", slug = `${folder}index` } = context;
+  return path.startsWith("/")
+    ? posix.normalize(path.slice(1))
+    : posix.join(posix.dirname(slug.slice(folder.length)), path);
 }
 
 /**
- * The docs folder paths a link can mean, best first. A translated page's link
- * also resolves as if it stood on the page it translates, so a copied page
- * keeps its links and images.
+ * The docs folder paths a link can mean, best first. A link also resolves as
+ * if it stood on the same page in another language, so a copied page keeps its
+ * links and images.
  */
-function places(path: string, context: LinkContext): [string, ...string[]] {
-  const { folder = "", slug = "index" } = context;
-  if (path.startsWith("/")) {
-    const file = posix.normalize(path.slice(1));
-    return folder ? [posix.join(folder, file), file] : [file];
-  }
-  const own = fromPage(path, slug);
-  return folder ? [own, fromPage(path, slug.slice(folder.length))] : [own];
+function places(path: string, context: LinkContext): string[] {
+  const { folder = "", folders = [""] } = context;
+  const file = inLanguage(path, context);
+  return [...new Set([folder, ...folders])].map((name) =>
+    posix.join(name, file),
+  );
 }
 
 function onSite(path: string, suffix: string, context: LinkContext) {
-  const place = places(path, context).at(-1) ?? "";
+  const place = inLanguage(path, context);
   const sitePath = path.startsWith("/") ? place : posix.join("docs", place);
   return { url: `${context.siteUrl(sitePath)}${suffix}`, sitePath };
 }
@@ -76,10 +79,11 @@ function known(file: string, context: LinkContext): LinkTarget | undefined {
     context.pages.some((entry) => entry.slug === slug),
   );
   if (page) return { url: context.pageUrl(page) };
-  if (name === "." || name === "index") return { url: context.siteUrl("") };
-  const home = name.replace(/\/index$/, "");
-  if (context.folders?.includes(`${home}/`))
-    return { url: context.pageUrl(home) };
+  const { folders = [""] } = context;
+  const home = folders.find((folder) =>
+    [posix.join(folder, "index"), folder.slice(0, -1) || "."].includes(name),
+  );
+  if (home !== undefined) return { url: context.homeUrl(home) };
   if (!context.hasFile(file)) return undefined;
   if (docsFile.test(file)) return { url: context.fileUrl(file), file };
   const source = context.sourceUrl(file);

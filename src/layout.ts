@@ -9,6 +9,7 @@ import {
 } from "./markdown.ts";
 import { repositoryFileUrl, type ResolvedOptions } from "./options.ts";
 import type { Routes } from "./routes.ts";
+import type { Borrowed } from "./site.ts";
 import { english, isLatin, type Language, type Text } from "./text.ts";
 
 /** What a built page links to: Vite's script and style tags for the client entry. */
@@ -22,7 +23,7 @@ export interface Assets {
 export interface Alternate {
   language: Language;
   url: string;
-  /** False when the language lacks the page, so `url` is its home page. */
+  /** False when `url` shows the page in another language. */
   translated: boolean;
 }
 
@@ -31,16 +32,12 @@ export interface VersionLink {
   /** None when the current manual has no version number. */
   name?: string;
   url: string;
+  /** The version's home page. */
+  home: string;
   /** Whether this is the version the reader is in. */
   current: boolean;
-  /** False when the version lacks the page in this language, so `url` is another page. */
-  same: boolean;
-}
-
-/** The pages only the default language has, in that language. */
-export interface Untranslated {
-  language: Language;
-  pages: PageEntry[];
+  /** False when the version lacks the page, and `url` says so. */
+  has: boolean;
 }
 
 export interface PageInput {
@@ -52,9 +49,14 @@ export interface PageInput {
   language?: Language;
   /** The page in every language, the default language first. */
   alternates?: Alternate[];
-  untranslated?: Untranslated;
+  /** The untranslated pages, by slug. */
+  borrowed?: Map<string, Borrowed>;
   /** The page in every version, the latest first. */
   versions?: VersionLink[];
+  /** The address search engines show for the page, when it is another one. */
+  canonical?: string;
+  /** The page's Markdown for agents, when it has one. */
+  markdown?: string;
 }
 
 /** The latest version, when the page belongs to an older one. */
@@ -91,17 +93,16 @@ interface Shell {
   title: string;
   description: string;
   body: string;
-  /** The page's Markdown for agents, when it has one. */
-  markdown?: string;
   /** None marks a page search engines should not index. */
   social?: Social;
 }
 
 /** The page's translations, for search engines, which read only full URLs. */
 function alternateLinks(input: PageInput): string[] {
-  const { routes, alternates = [] } = input;
+  const { routes, alternates = [], language = english } = input;
   const translated = alternates.filter((page) => page.translated);
-  if (translated.length < 2 || newerThan(input)) return [];
+  const own = translated.some((page) => page.language.code === language.code);
+  if (!own || translated.length < 2 || newerThan(input)) return [];
   const link = (code: string, { url }: Alternate) => {
     const href = routes.absolute(url);
     return href
@@ -118,10 +119,8 @@ function socialTags(shell: Shell, input: PageInput): string {
   if (!social) return `<meta name="robots" content="noindex">`;
   const property = (name: string, content: string | undefined) =>
     content ? `<meta property="${name}" content="${escapeHtml(content)}">` : "";
-  // Search engines then show the latest version of a page, and not each one.
-  const latest = newerThan(input);
-  const canonical = latest?.same
-    ? input.routes.absolute(latest.url)
+  const canonical = input.canonical
+    ? input.routes.absolute(input.canonical)
     : social.url;
   return [
     canonical ? `<link rel="canonical" href="${escapeHtml(canonical)}">` : "",
@@ -156,7 +155,7 @@ function document(shell: Shell, input: PageInput): string {
 <title>${escapeHtml(shell.title)}</title>
 ${shell.description ? `<meta name="description" content="${escapeHtml(shell.description)}">` : ""}
 ${socialTags(shell, input)}
-${shell.markdown ? `<link rel="alternate" type="text/markdown" href="${escapeHtml(shell.markdown)}">` : ""}
+${input.markdown ? `<link rel="alternate" type="text/markdown" href="${escapeHtml(input.markdown)}">` : ""}
 ${themeScript}
 ${input.assets.head}
 </head>
@@ -195,24 +194,35 @@ function versionMenu(input: PageInput, text: Text): string {
   if (versions.length < 2)
     return options.version ? `<span class="version">${own}</span>` : "";
   const links = versions
-    .map(({ name, url, current }) => {
+    .map(({ name, url, current, has }) => {
       const attribute = current ? ' aria-current="true"' : "";
-      return `<a href="${url}"${attribute}>${escapeHtml(name ?? text.latest)}</a>`;
+      const without = has
+        ? ""
+        : `<small>${escapeHtml(text.withoutPage)}</small>`;
+      return `<a href="${url}"${attribute}>${escapeHtml(name ?? text.latest)}${without}</a>`;
     })
     .join("");
   const label = text.version.replace("{name}", () => own);
   return `<button class="version" type="button" popovertarget="versions" aria-label="${label}">${own}${glyph("chevronDown")}</button><div class="menu version-menu" id="versions" popover>${links}</div>`;
 }
 
-/** Tells the reader of an older version where the latest one is. */
-function oldVersionNotice(input: PageInput, text: Text): string {
+/**
+ * What the reader should know before the page: that it is not in their
+ * language, and where the latest version is when this one is older.
+ */
+function notice(input: PageInput, untranslated = false): string {
+  const { text } = input.language ?? english;
   const latest = newerThan(input);
-  if (!latest) return "";
-  const notice = text.oldVersion.replace(
-    "{name}",
-    () => input.options.version ?? "",
-  );
-  return `<p class="old-version">${escapeHtml(notice)} <a href="${latest.url}">${escapeHtml(text.readLatest)}</a></p>`;
+  const parts = untranslated ? [escapeHtml(text.untranslated)] : [];
+  if (latest) {
+    const name = input.options.version ?? "";
+    const url = latest.has ? latest.url : latest.home;
+    parts.push(
+      escapeHtml(text.oldVersion.replace("{name}", () => name)),
+      `<a href="${url}">${escapeHtml(text.readLatest)}</a>`,
+    );
+  }
+  return parts.length ? `<p class="notice">${parts.join(" ")}</p>` : "";
 }
 
 /**
@@ -223,7 +233,7 @@ function oldVersionNotice(input: PageInput, text: Text): string {
 function withoutOldIslands(html: string, input: PageInput, text: Text): string {
   const latest = newerThan(input);
   if (!latest) return html;
-  const link = latest.same
+  const link = latest.has
     ? `<p><a href="${latest.url}">${escapeHtml(text.liveDemo)}</a></p>`
     : "";
   return replaceIslands(html, link);
@@ -256,20 +266,29 @@ function header(input: PageInput, inManual: boolean): string {
 <a class="brand" href="${routes.home}">${mark}${escapeHtml(options.title)}</a>${versionMenu(input, text)}
 <nav class="site-nav" aria-label="${escapeHtml(text.site)}">${manual}${links}</nav>
 ${searchButton(assets, text)}${languageMenu(input, text)}<button class="theme-toggle" type="button" aria-label="${escapeHtml(text.theme)}"></button>
-</header>${oldVersionNotice(input, text)}`;
+</header>`;
 }
 
-/** The pages this language lacks, as links to the default language's. */
-function untranslatedList({ routes, untranslated }: PageInput): string {
-  if (!untranslated?.pages.length) return "";
-  const { language, pages } = untranslated;
-  const items = pages
-    .map(
-      (page) =>
-        `<li><a href="${routes.page(page.slug)}" hreflang="${language.code}"><span class="num"></span><span>${escapeHtml(page.title)}</span></a></li>`,
-    )
+/** The untranslated pages, under the name of the language each is written in. */
+function untranslatedList(input: PageInput, current: string): string {
+  const { routes, borrowed = new Map<string, Borrowed>() } = input;
+  const groups = Map.groupBy(borrowed.values(), (page) => page.language);
+  return [...groups]
+    .map(([language, pages]) => {
+      const items = pages
+        .map(({ slug, title }) => {
+          const currentAttr = slug === current ? ' aria-current="page"' : "";
+          return `<li><a href="${routes.page(slug)}"${currentAttr}><span class="num"></span><span>${escapeHtml(title)}</span></a></li>`;
+        })
+        .join("");
+      return `<div ${written(language)}><p class="sidebar-group">${escapeHtml(language.name)}</p><ul>${items}</ul></div>`;
+    })
     .join("");
-  return `<div lang="${language.code}" dir="${language.dir}"><p class="sidebar-group">${escapeHtml(language.name)}</p><ul>${items}</ul></div>`;
+}
+
+/** The attributes of text in another language than the page around it. */
+function written({ code, dir }: Language): string {
+  return `lang="${code}" dir="${dir}"`;
 }
 
 function sidebar(input: PageInput, current: string): string {
@@ -292,7 +311,7 @@ function sidebar(input: PageInput, current: string): string {
   return `<nav class="sidebar" id="sidebar" aria-label="${manual}">
 <div class="sidebar-head"><span>${manual}</span><span>${pages.length}</span><button class="menu-close" type="button" aria-label="${escapeHtml(text.closeManual)}"></button></div>
 ${lists}
-${untranslatedList(input)}</nav>
+${untranslatedList(input, current)}</nav>
 <div class="scrim" aria-hidden="true"></div>`;
 }
 
@@ -305,17 +324,17 @@ function headingList(page: RenderedPage): string {
     .join("");
 }
 
-function rail(page: RenderedPage, text: Text): string {
+function rail(page: RenderedPage, text: Text, lang: string): string {
   const title = escapeHtml(text.onThisPage);
   const toc = page.headings.length
-    ? `<nav class="toc" aria-label="${title}"><p>${title}</p><ul>${headingList(page)}</ul></nav>`
+    ? `<nav class="toc" aria-label="${title}"><p>${title}</p><ul${lang}>${headingList(page)}</ul></nav>`
     : "";
   return `<aside class="rail">${toc}<a class="to-top" href="#content">${escapeHtml(text.backToTop)}</a></aside>`;
 }
 
-function inlineToc(page: RenderedPage, text: Text): string {
+function inlineToc(page: RenderedPage, text: Text, lang: string): string {
   return page.headings.length
-    ? `<details class="toc-inline"><summary>${escapeHtml(text.onThisPage)}</summary><ul>${headingList(page)}</ul></details>`
+    ? `<details class="toc-inline"><summary>${escapeHtml(text.onThisPage)}</summary><ul${lang}>${headingList(page)}</ul></details>`
     : "";
 }
 
@@ -402,44 +421,108 @@ export interface ManualPageInput extends PageInput {
   updated?: string;
 }
 
-export function manualPage(input: ManualPageInput): string {
-  const { options, routes, pages, slug, page, language = english } = input;
-  const { text } = language;
-  const editUrl = newerThan(input)
-    ? undefined
-    : repositoryFileUrl(options, "edit", `${slug}.md`);
+interface ManualParts {
+  slug: string;
+  title: string;
+  main: string;
+  /** Above the page, what the reader should know before it. */
+  banner?: string;
+  /** Beside the page. */
+  aside?: string;
+}
+
+/** The body of a page with the manual's sidebar. */
+function manualBody(
+  input: PageInput,
+  { slug, title, main, banner = "", aside = "" }: ManualParts,
+): string {
+  const { options, routes, pages, language = english } = input;
   const index = pages.findIndex((entry) => entry.slug === slug);
-  const number = pageNumber(index);
+  const number = index === -1 ? "" : pageNumber(index);
   const first = routes.page(pages[0]?.slug ?? "");
-  const markdown = routes.markdown(slug);
-  const manual = escapeHtml(text.manual);
-  const body = `${header(input, true)}
-<div class="menu-bar"><button class="menu-button" type="button" aria-controls="sidebar" aria-expanded="false"><span class="menu-icon" aria-hidden="true"></span>${manual}</button><span class="menu-crumb">/ ${number} ${escapeHtml(page.title)}</span></div>
+  const manual = escapeHtml(language.text.manual);
+  const actions = input.markdown
+    ? pageActions(
+        input.markdown,
+        routes.absolute(input.markdown),
+        language.text,
+      )
+    : "";
+  return `${header(input, true)}${banner}
+<div class="menu-bar"><button class="menu-button" type="button" aria-controls="sidebar" aria-expanded="false"><span class="menu-icon" aria-hidden="true"></span>${manual}</button><span class="menu-crumb">/ ${number} ${escapeHtml(title)}</span></div>
 <div class="doc-layout">
 ${sidebar(input, slug)}
 <main id="content" class="doc">
-<div class="doc-head"><p class="crumb"><a href="${first}">${manual}</a> / ${number}</p>${pageActions(markdown, routes.absolute(markdown), text)}</div>
-${inlineToc(page, text)}
-<h1>${escapeHtml(page.title)}</h1>
-<article class="prose">
-${withoutOldIslands(page.html, input, text)}
-</article>
-<footer class="doc-footer">${pageMeta(editUrl, input.updated, language)}${pager(input, index)}</footer>
+<div class="doc-head"><p class="crumb"><a href="${first}">${manual}</a>${number && ` / ${number}`}</p>${actions}</div>
+${main}
 </main>
-${rail(page, text)}
+${aside}
 </div>
 ${footer(options)}`;
+}
+
+export function manualPage(input: ManualPageInput): string {
+  const { options, routes, pages, slug, page, language = english } = input;
+  const { text } = language;
+  const borrowed = input.borrowed?.get(slug);
+  const lang = borrowed ? ` ${written(borrowed.language)}` : "";
+  const source = borrowed?.origin ?? slug;
+  const editUrl = newerThan(input)
+    ? undefined
+    : repositoryFileUrl(options, "edit", `${source}.md`);
+  const index = pages.findIndex((entry) => entry.slug === slug);
+  const main = `${inlineToc(page, text, lang)}
+<h1${lang}>${escapeHtml(page.title)}</h1>
+<article class="prose"${lang}>
+${withoutOldIslands(page.html, input, text)}
+</article>
+<footer class="doc-footer">${pageMeta(editUrl, input.updated, language)}${index === -1 ? "" : pager(input, index)}</footer>`;
+  const author = { ...input, language: borrowed?.language ?? language };
   return document(
     {
       title: `${page.title} · ${options.title}`,
       description: page.summary,
-      body,
-      markdown,
+      body: manualBody(input, {
+        slug,
+        title: page.title,
+        main,
+        banner: notice(input, borrowed !== undefined),
+        aside: rail(page, text, lang),
+      }),
       social: {
         title: page.title,
         url: routes.absolute(routes.page(slug)),
-        image: shareImage(input, slug),
+        image: shareImage(author, source),
       },
+    },
+    input,
+  );
+}
+
+export interface AbsentPageInput extends PageInput {
+  slug: string;
+  title: string;
+}
+
+/** Stands where this version would have a page that only other versions have. */
+export function absentPage(input: AbsentPageInput): string {
+  const { options, slug, title, versions = [], language = english } = input;
+  const { text } = language;
+  const newest = versions.find((version) => version.has);
+  const label =
+    newest === versions[0]
+      ? text.readLatest
+      : text.readVersion.replace("{name}", () => newest?.name ?? "");
+  const link = newest
+    ? `<p><a class="btn btn-primary" href="${newest.url}">${escapeHtml(label)}</a></p>`
+    : "";
+  const main = `<h1>${escapeHtml(title)}</h1>
+<div class="prose"><p>${escapeHtml(text.notInVersion)}</p>${link}</div>`;
+  return document(
+    {
+      title: `${title} · ${options.title}`,
+      description: "",
+      body: manualBody(input, { slug, title, main }),
     },
     input,
   );
@@ -474,7 +557,7 @@ export function homePage(input: HomePageInput): string {
   const main = home
     ? homeMain(home, input)
     : `<main id="content" class="not-found"><h1>${escapeHtml(options.title)}</h1><p><a href="${first}">${escapeHtml(text.readManual)}</a></p></main>`;
-  const body = `${header(input, false)}
+  const body = `${header(input, false)}${notice(input)}
 ${main}
 ${footer(options)}`;
   return document(
@@ -482,7 +565,6 @@ ${footer(options)}`;
       title: options.title,
       description: input.description,
       body,
-      markdown: home ? routes.markdown() : undefined,
       social: {
         title: options.title,
         url: routes.absolute(routes.home),
@@ -503,7 +585,7 @@ export function notFoundPage(input: PageInput): string {
     )
     .join("");
   const title = escapeHtml(text.notFound);
-  const body = `${header(input, false)}
+  const body = `${header(input, false)}${notice(input)}
 <main id="content" class="not-found"><h1>${title}</h1><p>${escapeHtml(text.pagesExist)}</p><ul>${items}</ul></main>
 ${footer(options)}`;
   return document(

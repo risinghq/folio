@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { commitDates, extractFolder, findCommit } from "./checkout.ts";
 import type { VersionLink } from "./layout.ts";
 import type { ResolvedOptions } from "./options.ts";
-import { loadSites, type Site } from "./site.ts";
+import { hasFolder, loadSites, rootLanguage, type Site } from "./site.ts";
 
 /** The manual of one version, in each of its languages. */
 export interface Edition {
@@ -16,6 +16,9 @@ export interface Edition {
   dir: string;
   sites: [Site, ...Site[]];
 }
+
+/** The current manual, then each older version. */
+export type Editions = [Edition, ...Edition[]];
 
 export async function loadCurrent(
   root: string,
@@ -53,19 +56,17 @@ async function loadVersion(
   const label = `${ref}:${current.docsPath}`;
   if (!dir || !existsSync(join(dir, "README.md")))
     throw new Error(`folio: version ${name}: ${label} has no README.md`);
-  const [main, ...others] = current.languages;
+  const main = rootLanguage(docs, current);
+  const [first = main, ...others] = current.languages.filter(
+    (code) => code === main || hasFolder(dir, code),
+  );
   const options: ResolvedOptions = {
     ...current,
     version: name,
     branch: ref,
     docs: label,
     versions: {},
-    languages: [
-      main,
-      ...others.filter((code) =>
-        existsSync(join(dir, code.toLowerCase(), "README.md")),
-      ),
-    ],
+    languages: [first, ...others],
   };
   const folder = `${name}/`;
   const updated = commitDates(docs, commit);
@@ -89,6 +90,15 @@ export function loadVersions(
   );
 }
 
+function inLanguage({ sites }: Edition, code: string): Site | undefined {
+  return sites.find(({ language }) => language.code === code);
+}
+
+/** The page a site has at a slug, in its own language or another one. */
+function pageAt(site: Site, slug: string) {
+  return site.rendered.get(slug) ?? site.borrowed.get(slug)?.page;
+}
+
 /** Where a page, or the home page with no slug, is in each version. */
 export function versionsOf(
   editions: Edition[],
@@ -97,16 +107,54 @@ export function versionsOf(
   slug?: string,
 ): VersionLink[] {
   return editions.map((other) => {
-    const sameLanguage = other.sites.find(
-      ({ language }) => language.code === site.language.code,
-    );
-    const { routes, rendered } = sameLanguage ?? other.sites[0];
-    const found = slug === undefined || rendered.has(slug);
+    const target = inLanguage(other, site.language.code) ?? other.sites[0];
+    const { routes, folder } = target;
+    const place = slug && `${folder}${slug.slice(site.folder.length)}`;
     return {
       name: other.options.version,
-      url: found && slug !== undefined ? routes.page(slug) : routes.home,
+      url: place ? routes.page(place) : routes.home,
+      home: routes.home,
       current: other === edition,
-      same: found && sameLanguage !== undefined,
+      has: !place || pageAt(target, place) !== undefined,
     };
   });
+}
+
+/**
+ * The pages other versions have and this one lacks, as the slug each would
+ * have in `site` and its title in the newest version that has it.
+ */
+export function absentFrom(editions: Edition[], site: Site) {
+  const absent = new Map<string, string>();
+  for (const edition of editions) {
+    const other = inLanguage(edition, site.language.code) ?? edition.sites[0];
+    for (const from of [...other.rendered.keys(), ...other.borrowed.keys()]) {
+      const slug = `${site.folder}${from.slice(other.folder.length)}`;
+      if (pageAt(site, slug) || absent.has(slug)) continue;
+      absent.set(slug, pageAt(other, from)?.title ?? slug);
+    }
+  }
+  return absent;
+}
+
+/**
+ * The address search engines show for a page: the latest version's, when it
+ * has the page in the language the page is written in.
+ */
+export function canonicalOf(
+  [latest]: Editions,
+  edition: Edition,
+  site: Site,
+  slug?: string,
+): string {
+  const borrowed = slug ? site.borrowed.get(slug) : undefined;
+  const { code } = borrowed?.language ?? site.language;
+  const newest = inLanguage(latest, code);
+  if (!slug) return (newest ?? site).routes.home;
+  const name = slug.slice(site.folder.length);
+  const current = newest && `${newest.folder}${name}`;
+  if (current && newest.rendered.has(current))
+    return newest.routes.page(current);
+  const origin = borrowed ? (inLanguage(edition, code) ?? site) : site;
+  return origin.routes.page(borrowed?.origin ?? slug);
 }
