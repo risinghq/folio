@@ -52,9 +52,3 @@ npx npm@latest trust github @risinghq/folio --repo risinghq/folio \
 ```
 
 Then push its tag as usual. The workflow skips a version npm already has.
-
-## The screenshot
-
-The README shows `docs/images/screenshot.png`: the Write the manual page of this
-site, in the light theme, at 1280 by 800 CSS pixels and a device scale of 2.
-Retake it when the theme changes.
