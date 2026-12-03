@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, realpathSync } from "node:fs";
 import { relative, sep } from "node:path";
 
+import { readVercel } from "./hosts.ts";
 import { repositoryUrl, type Detected } from "./options.ts";
 
 function git(cwd: string, ...args: string[]): string | undefined {
@@ -79,11 +80,14 @@ export function readCheckout(docs: string): Detected {
   const path = top
     ? relative(realpathSync(top), realpathSync(docs)).split(sep).join("/")
     : undefined;
+  const vercel = readVercel();
   return {
-    branch: defaultBranch(docs),
+    url: vercel.url,
+    branch: defaultBranch(docs) ?? vercel.branch,
     repository:
       repositoryUrl(git(docs, "remote", "get-url", "origin")) ??
-      actionsRepository(),
+      actionsRepository() ??
+      vercel.repository,
     docsPath: path,
   };
 }

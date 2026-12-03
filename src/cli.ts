@@ -10,7 +10,7 @@ import { folio, readPackage } from "./plugin.ts";
 /** Where `folio build` writes the site; kept apart from a package's own `dist`. */
 const outDir = ".folio";
 
-const usage = `Usage: folio <command> [--base PATH] [--port N] [--host]
+const usage = `Usage: folio <command> [--url URL] [--base PATH] [--port N] [--host]
 
 Commands:
   init      Add a docs folder and the docs:* scripts to package.json
@@ -21,13 +21,15 @@ Commands:
 folio reads its options from the "folio" field of package.json. A project
 with its own Vite config adds folio() to its plugins and runs vite instead.`;
 
-function viteConfig(root: string, base?: string): InlineConfig {
+/** The path of `url` is the site's base, unless `base` names another. */
+function viteConfig(root: string, url?: string, base?: string): InlineConfig {
+  const path = url && new URL(url).pathname.replace(/\/*$/, "/");
   return {
     root,
-    base,
+    base: base ?? path,
     configFile: false,
     publicDir: false,
-    plugins: [folio()],
+    plugins: [folio({ url })],
     build: { outDir, emptyOutDir: true },
   };
 }
@@ -101,6 +103,7 @@ async function main(argv: string[]): Promise<void> {
     allowPositionals: true,
     options: {
       port: { type: "string" },
+      url: { type: "string" },
       base: { type: "string" },
       host: { type: "boolean" },
       help: { type: "boolean", short: "h" },
@@ -108,7 +111,7 @@ async function main(argv: string[]): Promise<void> {
   });
   const [command] = positionals;
   const root = process.cwd();
-  const config = viteConfig(root, values.base);
+  const config = viteConfig(root, values.url, values.base);
   const server = {
     port: values.port === undefined ? undefined : Number(values.port),
     host: values.host,

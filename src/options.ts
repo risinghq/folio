@@ -121,6 +121,8 @@ function defined(options: FolioOptions = {}): FolioOptions {
 
 /** What folio read from the checkout. */
 export interface Detected {
+  /** The site's public address, from its host's build. */
+  url?: string;
   /** The repository's default branch. */
   branch?: string;
   /** The repository's web address, from its `origin` remote or CI. */
@@ -160,7 +162,7 @@ export function resolveOptions(
     version: pkg.version,
     description: pkg.description ?? "",
     repository: repositoryUrl(pkg.repository) ?? detected.repository,
-    url: siteUrl(pkg.homepage),
+    url: siteUrl(pkg.homepage) ?? detected.url,
     docs: "docs",
     branch: detected.branch ?? "master",
     docsPath: detected.docsPath ?? "docs",
