@@ -29,6 +29,10 @@ export default defineConfig({
   build: { outDir: join(dist, base) },
   plugins: [
     servedUnderBase(),
-    folio({ docs: "../docs", islands: "src/islands.ts" }),
+    folio({
+      docs: "../docs",
+      islands: "src/islands.ts",
+      versions: { "0.0.1": "v0.0.1" },
+    }),
   ],
 });

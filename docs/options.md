@@ -32,6 +32,7 @@ A project with its own Vite config passes the same object to the plugin,
 | `docsPath`    | the docs folder's path    | The docs folder's path inside the repository.                                             |
 | `languages`   | `["en"]`                  | The languages the manual is written in. See [Languages](languages.md).                    |
 | `text`        | `{}`                      | The interface's words by language. See [Languages](languages.md#the-interface).           |
+| `versions`    | `{}`                      | Older versions of the manual and their git tags. See [Versions](versions.md).             |
 | `islands`     | —                         | A module mapping island names to loaders.                                                 |
 | `nav`         | `[]`                      | Extra header links, after "Manual".                                                       |
 | `footer`      | `""`                      | A footer line, as HTML.                                                                   |

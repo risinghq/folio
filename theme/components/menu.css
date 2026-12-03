@@ -27,6 +27,15 @@
 .menu:dir(rtl) {
   transform-origin: top left;
 }
+/* Its button stands at the start of the header, so it opens the other way. */
+.version-menu {
+  position-area: block-end span-inline-end;
+  min-width: 120px;
+  transform-origin: top left;
+}
+.version-menu:dir(rtl) {
+  transform-origin: top right;
+}
 .menu:popover-open {
   opacity: 1;
   transform: none;

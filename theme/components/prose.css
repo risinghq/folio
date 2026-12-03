@@ -48,7 +48,7 @@
   :scope li::marker {
     color: var(--faint);
   }
-  :scope a:not(.btn) {
+  :scope a:not(.btn, .anchor) {
     color: var(--text);
     text-decoration: underline;
     text-decoration-color: var(--accent);

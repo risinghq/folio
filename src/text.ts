@@ -1,4 +1,4 @@
-/** The words folio writes around a page. `{name}` and `{url}` are filled in. */
+/** The words folio writes around a page. Words in braces are filled in. */
 const en = {
   skip: "Skip to content",
   site: "Site",
@@ -6,6 +6,11 @@ const en = {
   readManual: "Read the manual",
   closeManual: "Close the manual's pages",
   language: "Language",
+  version: "Version {name}",
+  latest: "Latest",
+  oldVersion: "This is the manual for version {name}.",
+  readLatest: "Open the latest version",
+  liveDemo: "See the live demo in the latest version",
   theme: "Switch between light and dark",
   search: "Search",
   searchManual: "Search the manual",
@@ -47,6 +52,11 @@ const es: Text = {
   readManual: "Leer el manual",
   closeManual: "Cerrar las páginas del manual",
   language: "Idioma",
+  version: "Versión {name}",
+  latest: "Actual",
+  oldVersion: "Este es el manual de la versión {name}.",
+  readLatest: "Abrir la versión actual",
+  liveDemo: "Ver la demostración en la versión actual",
   theme: "Cambiar entre claro y oscuro",
   search: "Buscar",
   searchManual: "Buscar en el manual",

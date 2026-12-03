@@ -29,7 +29,7 @@ function portable(
     ...site.links,
     pageUrl: (page: string) => link(routes, routes.markdown(page)),
     fileUrl: (file: string) => link(routes, routes.file(file)),
-    siteUrl: (path: string) => link(routes, `${routes.root}${path}`),
+    siteUrl: (path: string) => link(routes, routes.site(path)),
     slug,
   };
   const linkTo = (href: string) => resolveLink(href, context).url;

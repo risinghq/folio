@@ -20,6 +20,7 @@ site.
   click through.
 - **Languages.** A folder per translation, with its own search and a menu to
   switch.
+- **Versions.** The manual of an older release, read from its git tag.
 - **Agents.** Each page is also served as Markdown, with an `llms.txt`.
 - **Your theme.** One accent colour, a font name and a logo set the pages, the
   icons and the social cards.

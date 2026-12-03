@@ -1,19 +1,25 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, realpathSync } from "node:fs";
-import { relative, sep } from "node:path";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+} from "node:fs";
+import { join, relative, sep } from "node:path";
 
 import { readVercel } from "./hosts.ts";
 import { repositoryUrl, type Detected } from "./options.ts";
 
 function git(cwd: string, ...args: string[]): string | undefined {
   try {
-    return (
-      execFileSync("git", args, {
-        cwd,
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "ignore"],
-      }).trim() || undefined
-    );
+    return execFileSync("git", args, {
+      cwd,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
   } catch {
     return undefined;
   }
@@ -52,19 +58,76 @@ export function defaultBranch(dir: string): string | undefined {
   );
 }
 
+function isShallow(dir: string): boolean {
+  return git(dir, "rev-parse", "--is-shallow-repository") !== "false";
+}
+
 /**
- * The date of the last commit that changed each file under `dir`, keyed by its
- * path inside `dir`. A shallow clone has lost the commits that would date most
- * files, so it dates none rather than give every file its last commit's date.
+ * The commit a tag or branch names. CI clones often lack the tags and the other
+ * branches, so a missing one is fetched.
  */
-export function commitDates(dir: string): Map<string, string> {
+export function findCommit(dir: string, ref: string): string | undefined {
+  const commit = (name: string) =>
+    git(dir, "rev-parse", "--verify", "--quiet", `${name}^{commit}`);
+  const local = commit(ref) ?? commit(`origin/${ref}`);
+  if (local) return local;
+  // `--depth` on a full clone would cut its history short.
+  const depth = isShallow(dir) ? ["--depth=1"] : [];
+  const fetched = git(dir, "fetch", ...depth, "origin", ref);
+  return fetched === undefined ? undefined : commit("FETCH_HEAD");
+}
+
+/**
+ * Writes the folder `path` as it was at `commit` inside `cache`, and returns
+ * where. A folder's tree id names its exact content, so a copy stays valid.
+ */
+export function extractFolder(
+  dir: string,
+  commit: string,
+  path: string,
+  cache: string,
+): string | undefined {
+  const top = git(dir, "rev-parse", "--show-toplevel");
+  const tree = git(
+    dir,
+    "rev-parse",
+    "--verify",
+    "--quiet",
+    `${commit}:${path}`,
+  );
+  if (!top || !tree) return undefined;
+  const target = join(cache, tree);
+  if (existsSync(target)) return target;
+  mkdirSync(cache, { recursive: true });
+  const partial = mkdtempSync(`${target}-`);
+  try {
+    // A separate index leaves the checkout's own untouched.
+    const env = { ...process.env, GIT_INDEX_FILE: join(partial, "index") };
+    const files = join(partial, "files");
+    const run = (...args: string[]) =>
+      execFileSync("git", args, { cwd: top, env, stdio: "pipe" });
+    run("read-tree", tree);
+    run("checkout-index", "--all", `--prefix=${files}/`);
+    renameSync(files, target);
+  } finally {
+    rmSync(partial, { recursive: true });
+  }
+  return target;
+}
+
+/**
+ * The date of the last commit up to `ref` that changed each file under `dir`,
+ * keyed by its path inside `dir`. A shallow clone has lost the commits that
+ * would date most files, so it dates none rather than give every file its last
+ * commit's date.
+ */
+export function commitDates(dir: string, ref = "HEAD"): Map<string, string> {
   const dates = new Map<string, string>();
-  if (git(dir, "rev-parse", "--is-shallow-repository") !== "false")
-    return dates;
+  if (isShallow(dir)) return dates;
   const log = git(
     dir,
     ...["-c", "core.quotePath=false", "log", "--format=@%cs"],
-    ...["--name-only", "--relative", "--", "."],
+    ...["--name-only", "--relative", ref, "--", "."],
   );
   let date = "";
   for (const line of log?.split("\n") ?? []) {

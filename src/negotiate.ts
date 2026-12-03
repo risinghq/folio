@@ -32,10 +32,10 @@ export function prefersMarkdown(accept: string | null | undefined): boolean {
 /**
  * A manual page's path under the base: `docs/<slug>`, `.html` or
  * `/index.html`. The folders match lazily, so `/index.html` is not read as
- * part of the slug.
+ * part of the slug. An older version's folder can have dots, as in `1.x`.
  */
 export const pageRoute =
-  /^docs\/((?:[a-z0-9-]+\/)*?[a-z0-9-]+)(?:\.html|\/index\.html)?$/;
+  /^docs\/((?:[a-z0-9-]+(?:\.(?:\d+|x))*\/)*?[a-z0-9-]+(?:\.(?:\d+|x))*)(?:\.html|\/index\.html)?$/;
 
 /**
  * The Markdown file of the page a path under `base` opens: `index.md` for the
