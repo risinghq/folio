@@ -67,7 +67,7 @@
     "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.7",
     "jsdom": "^31.0.1",
-    "oxfmt": "^0.78.0",
+    "oxfmt": "^0.80.0",
     "oxlint": "^1.93.0",
     "playwright": "^1.65.0",
     "solid-js": "^2.0.0-rc.21",
