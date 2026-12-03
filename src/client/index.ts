@@ -7,7 +7,6 @@ import type { Search } from "./search.ts";
 export type Islands = Record<string, () => Promise<{ default: Component }>>;
 
 const themeKey = "folio-theme";
-const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 async function copy(
   button: HTMLButtonElement,
@@ -85,7 +84,8 @@ function setupTheme(): void {
       // A view transition cross-fades the whole page, so no part of it
       // changes colour ahead of the rest.
       const switchTheme = () => (root.dataset.theme = next);
-      if (document.startViewTransition && !reducedMotion.matches)
+      const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (document.startViewTransition && !still)
         document.startViewTransition(switchTheme);
       else switchTheme();
     });
