@@ -81,6 +81,24 @@ describe("readCheckout", () => {
     expect(readCheckout(dir).repository).toBe("https://github.com/o/r");
   });
 
+  it("reads the address, repository and branch from a Vercel build", () => {
+    vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "docs.example.com");
+    vi.stubEnv("VERCEL_GIT_PROVIDER", "github");
+    vi.stubEnv("VERCEL_GIT_REPO_OWNER", "o");
+    vi.stubEnv("VERCEL_GIT_REPO_SLUG", "r");
+    vi.stubEnv("VERCEL_GIT_COMMIT_REF", "main");
+    vi.stubEnv("VERCEL_ENV", "production");
+    expect(readCheckout(dir)).toEqual({
+      url: "https://docs.example.com",
+      repository: "https://github.com/o/r",
+      branch: "main",
+    });
+
+    // A preview builds a pull request's branch, which Edit links must not open.
+    vi.stubEnv("VERCEL_ENV", "preview");
+    expect(readCheckout(dir).branch).toBeUndefined();
+  });
+
   it("knows nothing outside a repository", () => {
     expect(readCheckout(dir)).toEqual({});
   });

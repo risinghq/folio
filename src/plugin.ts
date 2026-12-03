@@ -6,6 +6,7 @@ import type { Plugin, ResolvedConfig, Rolldown, ViteDevServer } from "vite";
 
 import { agentFiles } from "./agents.ts";
 import { readCheckout } from "./checkout.ts";
+import { cacheHeaders, vercelRoutes, writeVercelOutput } from "./hosts.ts";
 import { iconFiles, iconLinks, logoUri, readLogo, type Logo } from "./icons.ts";
 import { exportedIslands, missingIslands } from "./island-names.ts";
 import {
@@ -145,14 +146,6 @@ function speculationRules(base: string): string {
     prerender: [{ where: { href_matches: `${base}*` }, eagerness: "moderate" }],
   };
   return `<script type="speculationrules">${JSON.stringify(rules)}</script>`;
-}
-
-/**
- * Cloudflare and Netlify read `_headers`. Hashed assets never change, so a
- * browser keeps them instead of revalidating each one on every page.
- */
-function cacheHeaders(base: string, assetsDir: string): string {
-  return `${base}${assetsDir}/*\n  Cache-Control: public, max-age=31536000, immutable\n`;
 }
 
 /** The dev server builds the search index on each request, so it has no hash. */
@@ -473,6 +466,8 @@ export function folio(input: FolioOptions = {}): Plugin {
       if (config.base.startsWith("/") && !own("_headers")) {
         emit("_headers", cacheHeaders(config.base, config.build.assetsDir));
       }
+      // GitHub Pages runs Jekyll on a branch without it, which renders the .md files.
+      if (!own(".nojekyll")) emit(".nojekyll", "");
       for (const file of agentFiles(site, options, routes)) {
         if (!own(file.path)) emit(file.path, file.body);
       }
@@ -500,6 +495,21 @@ export function folio(input: FolioOptions = {}): Plugin {
         emit(`docs/${page.slug}/index.html`, html);
         emit(`docs/${page.slug}.html`, html);
       }
+    },
+    async writeBundle({ dir }) {
+      if (!process.env.VERCEL || !dir || !config.base.startsWith("/")) return;
+      const routes = routesFor(config.base, options.url);
+      const { pages } = await loadSite(config.root, options, routes);
+      writeVercelOutput(
+        process.cwd(),
+        dir,
+        config.base,
+        vercelRoutes(
+          config.base,
+          config.build.assetsDir,
+          pages.map((page) => page.slug),
+        ),
+      );
     },
   };
 }

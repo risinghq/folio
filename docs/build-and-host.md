@@ -21,6 +21,7 @@
   sitemap.xml
   robots.txt
   _headers
+  .nojekyll
 ```
 
 The `og/` cards, `sitemap.xml` and `robots.txt` need the site's
@@ -55,30 +56,75 @@ page.
 
 ## A site under a path
 
-Pass `--base` when the site is not at the root of its domain. folio keeps every
-link and asset under it:
+Pass the site's address with `--url` when it is not at the root of its domain.
+folio keeps every link and asset under the address's path:
 
 ```sh
-bunx folio build --base /my-package/
+bunx folio build --url https://example.com/my-package/
 ```
 
-With a Vite config, set Vite's `base` option instead.
+`--base /my-package/` sets the path alone. With a Vite config, set Vite's `base`
+and folio's [`url`](options.md) instead.
 
-## Hosts
+## GitHub Pages
 
-Each page's last updated date comes from git history. A CI checkout is shallow
-by default, so the build finds no dates there. Give it the full history; with
-GitHub Actions:
+In the repository's settings, under Pages, set the source to GitHub Actions. Add
+this workflow as `.github/workflows/docs.yml`, with your default branch:
 
 ```yaml
-- uses: actions/checkout@v7
-  with:
-    fetch-depth: 0
+name: docs
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - id: pages
+        uses: actions/configure-pages@v6
+      - run: bunx folio build --url "${{ steps.pages.outputs.base_url }}"
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: .folio
+      - id: deploy
+        uses: actions/deploy-pages@v5
 ```
 
-GitHub Pages serves the folder as built. On Cloudflare Workers, serve it as
-static assets with `not_found_handling` set to `404-page`; folio's own site does
-this in
+`configure-pages` knows the site's address, so the same workflow works for
+`owner.github.io/repo` and for a custom domain. `fetch-depth: 0` fetches the
+history each page's last updated date comes from.
+
+## Vercel
+
+Import the repository and set the build command to `folio build`. Vercel runs
+the package's `build` script otherwise, which builds the package. Leave the
+output directory empty.
+
+On Vercel, the build also writes `.vercel/output/`, which Vercel deploys. It
+holds the site with its routes: clean page addresses, the 404 page, a year's
+cache for `assets/`, and Markdown for agents that ask for it. The site's address
+and repository come from Vercel when `package.json` names none.
+
+Vercel clones only the latest commits, so pages there show no last updated date.
+
+## Cloudflare
+
+On Cloudflare Workers, serve the folder as static assets with
+`not_found_handling` set to `404-page`. folio's own site does this in
 [`site/wrangler.jsonc`](https://github.com/risinghq/folio/blob/master/site/wrangler.jsonc).
 
 ## Search engines
@@ -93,7 +139,8 @@ engines not to index it. A Vite project with its own `public/sitemap.xml` or
 
 Cloudflare and Netlify read `_headers`, which tells browsers to keep the hashed
 files in `assets/` for a year. A Vite project with its own `public/_headers`
-keeps that file instead. On other hosts, set the same header for `assets/`.
+keeps that file instead. The Vercel output sets the same header. GitHub Pages
+sets its own and offers no way to change it.
 
 Each page prerenders a link when the reader hovers over it, so the next page
 appears as soon as they click. Browsers without speculation rules prefetch the
