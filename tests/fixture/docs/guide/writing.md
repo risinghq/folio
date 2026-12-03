@@ -5,7 +5,7 @@ outline: deep
 ---
 
 See [the start](../getting-started.md), [createThing](/create-thing#options) and
-the [license](../../LICENSE.md).
+the [license](../../LICENSE).
 
 > [!WARNING]
 > Mind the gap.

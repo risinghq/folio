@@ -234,7 +234,7 @@ describe("a page in a folder", () => {
     expect(hrefs).toEqual([
       "/base/docs/getting-started",
       "/base/docs/create-thing#options",
-      "source:../LICENSE.md",
+      "source:../LICENSE",
       "/base/docs/create-thing",
     ]);
   });
