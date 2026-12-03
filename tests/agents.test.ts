@@ -145,7 +145,7 @@ describe("Markdown for agents", () => {
     expect(links).toEqual([
       `${site}docs/getting-started.md`,
       `${site}docs/create-thing.md#options`,
-      "https://github.com/o/r/blob/master/tests/fixture/LICENSE.md",
+      "https://github.com/o/r/blob/master/tests/fixture/LICENSE",
       `${site}docs/create-thing.md`,
       `${site}docs/images/shot.svg`,
       `${site}llms.txt`,

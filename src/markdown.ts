@@ -36,7 +36,7 @@ export interface RenderContext {
   pages: PageEntry[];
   /** The route of a manual page. */
   pageUrl: (slug: string) => string;
-  /** Where a `.md` link that is not a manual page points, such as GitHub. */
+  /** Where a link to a file the site does not serve points, such as GitHub. */
   sourceUrl: (file: string) => string;
   /** The URL the site serves a file of the docs folder at. */
   fileUrl: (file: string) => string;
@@ -230,9 +230,9 @@ function plain(text: string): string {
 }
 
 /**
- * A link to a manual page becomes `pageUrl` of its slug; a link to a `.md`
- * file the manual does not list goes to `sourceUrl`. Any other link stays.
- * A relative link resolves from the page's folder, and a link that starts
+ * A link to a manual page becomes `pageUrl` of its slug. A link to a `.md`
+ * file the manual does not list, or to any path outside the docs folder, goes
+ * to `sourceUrl`. Any other link stays. A relative link resolves from the page's folder, and a link that starts
  * with `/` from the docs folder, with or without `.md`, as VitePress reads
  * it.
  */
@@ -252,7 +252,8 @@ export function rewriteHref(
     context.pages.some((entry) => entry.slug === slug),
   );
   if (page) return `${context.pageUrl(page)}${hash}`;
-  if (file.endsWith(".md")) return `${context.sourceUrl(file)}${hash}`;
+  if (file.endsWith(".md") || file.startsWith(".."))
+    return `${context.sourceUrl(file)}${hash}`;
   return href;
 }
 

@@ -103,9 +103,10 @@ A link to another page, `[Islands](islands.md)`, becomes that page's route and
 keeps its `#hash`. A relative link resolves from the page's folder, so
 `guide/writing.md` reaches the first page with `../getting-started.md`. A link
 that starts with `/` resolves from the docs folder and may leave out `.md`:
-`/create-thing#options`. A link to any other `.md` file opens its source on
-GitHub when the `repository` option is set. Other links stay as written; a link
-to an `http` or `https` address gets `rel="noreferrer"`.
+`/create-thing#options`. A link to any other `.md` file, or to a path outside
+the docs folder such as `../src/index.ts`, opens it on GitHub when the
+`repository` option is set. Other links stay as written; a link to an `http` or
+`https` address gets `rel="noreferrer"`.
 
 ## Code blocks
 
