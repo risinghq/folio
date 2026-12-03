@@ -4,6 +4,8 @@ import { createRequire } from "node:module";
 import { Resvg } from "@resvg/resvg-js";
 import satori from "satori";
 
+import { palettes, type Palette } from "./theme.ts";
+
 const require = createRequire(import.meta.url);
 
 /** What one page's social card shows. */
@@ -27,23 +29,6 @@ const div = (style: Record<string, string | number>, children?: unknown) => ({
   type: "div",
   props: { style, children },
 });
-
-type Palette = Record<
-  "bg" | "line" | "text" | "muted" | "faint" | "accent",
-  string
->;
-
-/** The dark theme's colours: the first `:root` block of theme/tokens.css. */
-export function darkPalette(tokens: string): Palette {
-  const block = /:root\s*\{([^}]*)\}/.exec(tokens)?.[1] ?? "";
-  const values = Object.fromEntries(
-    [...block.matchAll(/--([\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2]]),
-  );
-  const names = ["bg", "line", "text", "muted", "faint", "accent"] as const;
-  for (const name of names)
-    if (!values[name]) throw new Error(`folio: tokens.css has no --${name}`);
-  return values as Palette;
-}
 
 /** Cuts text to `max` characters at a word boundary. */
 function clip(text: string, max: number): string {
@@ -133,13 +118,6 @@ type Weight = 400 | 600 | 700;
 let fonts:
   | Promise<{ name: string; data: Buffer; weight: Weight }[]>
   | undefined;
-let palette: Promise<Palette> | undefined;
-
-function loadPalette() {
-  const tokens = new URL("../theme/tokens.css", import.meta.url);
-  palette ??= readFile(tokens, "utf8").then(darkPalette);
-  return palette;
-}
 
 function loadFonts() {
   const face = (weight: Weight) =>
@@ -152,9 +130,13 @@ function loadFonts() {
   return fonts;
 }
 
-/** A page's social card as a PNG, 1200 by 630. */
-export async function renderCard(card: Card): Promise<Uint8Array> {
-  const svg = await satori(layout(card, await loadPalette()) as never, {
+/** A page's social card in the dark theme, as a PNG of 1200 by 630. */
+export async function renderCard(
+  card: Card,
+  accent: string,
+): Promise<Uint8Array> {
+  const color = { ...palettes.dark, accent };
+  const svg = await satori(layout(card, color) as never, {
     ...cardSize,
     fonts: await loadFonts(),
   });

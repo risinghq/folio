@@ -1,5 +1,7 @@
 import { posix } from "node:path";
 
+import type { ThemeOptions } from "./theme.ts";
+
 /** A link in the site header. */
 export interface NavLink {
   text: string;
@@ -17,6 +19,8 @@ export interface FolioOptions {
    * icons.
    */
   logo?: string;
+  /** The site's accent colour, fonts and stylesheet. */
+  theme?: ThemeOptions;
   /** The home page's meta description. */
   description?: string;
   /** The manual's folder, relative to the Vite root. It holds `README.md`. */
@@ -160,6 +164,7 @@ export function resolveOptions(
     docs: "docs",
     branch: detected.branch ?? "master",
     docsPath: detected.docsPath ?? "docs",
+    theme: {},
     nav: [],
     footer: "",
     ...given,

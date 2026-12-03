@@ -30,7 +30,7 @@
   --code-fg: oklch(0.88 0.008 65);
   --code-comment: oklch(0.63 0.01 65);
   --code-punct: oklch(0.74 0.01 65);
-  --code-keyword: oklch(0.78 0.14 55);
+  --code-keyword: oklch(from var(--accent) calc(l + 0.04) c h);
   --code-string: oklch(0.8 0.1 150);
   --code-number: oklch(0.86 0.12 95);
   --code-fn: oklch(0.95 0.006 65);
@@ -74,7 +74,7 @@
   --code-fg: oklch(0.3 0.01 65);
   --code-comment: oklch(0.54 0.01 65);
   --code-punct: oklch(0.48 0.01 65);
-  --code-keyword: oklch(0.54 0.168 40);
+  --code-keyword: oklch(from var(--accent) calc(l - 0.03) c h);
   --code-string: oklch(0.45 0.1 150);
   --code-number: oklch(0.52 0.11 65);
   --code-fn: oklch(0.22 0.01 65);

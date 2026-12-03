@@ -4,6 +4,7 @@
 - [Write the manual](write-the-manual.md)
 - [Islands](islands.md)
 - [Options](options.md)
+- [Theme](theme.md)
 - [Build and host](build-and-host.md)
 - [Pages for agents](agents.md)
 - [Development](development.md)

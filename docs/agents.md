@@ -33,9 +33,9 @@ the site serves it at. Both are full URLs when the site has a
 runs it.
 
 Each HTML page names its Markdown in a
-`<link rel="alternate" type="text/markdown">` tag. Under each manual page, Copy
-as Markdown puts the page's Markdown on the clipboard, and View as Markdown
-opens it.
+`<link rel="alternate" type="text/markdown">` tag. At the top of each manual
+page, Copy page puts the page's Markdown on the clipboard, and the menu beside
+it opens the Markdown.
 
 A Vite project with its own `public/llms.txt`, or any other of these files,
 keeps that file instead.

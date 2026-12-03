@@ -110,7 +110,7 @@ describe("a site with an address", () => {
     const document = new JSDOM(
       readFileSync(join(outDir, "docs/getting-started/index.html"), "utf8"),
     ).window.document;
-    const asks = [...document.querySelectorAll(".doc-source a[target]")].map(
+    const asks = [...document.querySelectorAll(".page-menu a[target]")].map(
       (a) => new URL(a.getAttribute("href") ?? ""),
     );
     expect(asks.map((url) => url.host)).toEqual(["chatgpt.com", "claude.ai"]);

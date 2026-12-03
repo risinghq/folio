@@ -52,6 +52,7 @@
   margin-bottom: -1px;
   color: var(--muted);
   border-bottom: 2px solid transparent;
+  transition: color 0.15s;
 }
 .site-nav a:hover {
   color: var(--text);
@@ -72,6 +73,15 @@
   border: 1px solid var(--line);
   border-radius: var(--r-md);
   cursor: pointer;
+  transition:
+    border-color 0.15s,
+    transform 0.12s var(--ease);
+}
+.theme-toggle:hover {
+  border-color: var(--faint);
+}
+.theme-toggle:active {
+  transform: scale(0.94);
 }
 .theme-toggle::before {
   content: "";
