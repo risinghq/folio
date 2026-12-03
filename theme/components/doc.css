@@ -26,7 +26,7 @@
 .page-actions {
   display: inline-flex;
   flex: none;
-  margin-left: auto;
+  margin-inline-start: auto;
   color: var(--muted);
   border: 1px solid var(--line);
   border-radius: var(--r-md);
@@ -53,12 +53,14 @@
   background: var(--raised);
 }
 .copy-page {
-  border-radius: calc(var(--r-md) - 1px) 0 0 calc(var(--r-md) - 1px);
+  border-start-start-radius: calc(var(--r-md) - 1px);
+  border-end-start-radius: calc(var(--r-md) - 1px);
 }
 .page-actions > .page-menu-toggle {
   padding: 0 6px;
-  border-left: 1px solid var(--line);
-  border-radius: 0 calc(var(--r-md) - 1px) calc(var(--r-md) - 1px) 0;
+  border-inline-start: 1px solid var(--line);
+  border-start-end-radius: calc(var(--r-md) - 1px);
+  border-end-end-radius: calc(var(--r-md) - 1px);
 }
 .page-actions .glyph {
   width: 15px;
@@ -71,51 +73,9 @@
   transform: rotate(180deg);
 }
 
-/* It grows from the corner under the control, and leaves faster than it came. */
 .page-menu {
   position-anchor: --page-actions;
-  position-area: bottom span-left;
-  position-try-fallbacks: flip-block;
-  inset: auto;
   min-width: 216px;
-  margin: 6px 0;
-  padding: 4px;
-  font-size: 14px;
-  color: var(--muted);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  box-shadow: 0 16px 40px -16px oklch(0 0 0 / 0.35);
-  transform-origin: top right;
-  opacity: 0;
-  transform: scale(0.96);
-  transition:
-    opacity 0.12s,
-    transform 0.12s var(--ease),
-    display 0.12s allow-discrete,
-    overlay 0.12s allow-discrete;
-}
-.page-menu:popover-open {
-  opacity: 1;
-  transform: none;
-  transition-duration: 0.18s;
-}
-@starting-style {
-  .page-menu:popover-open {
-    opacity: 0;
-    transform: scale(0.96);
-  }
-}
-.page-menu a {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 10px;
-  border-radius: var(--r-sm);
-}
-.page-menu a:hover {
-  color: var(--text);
-  background: var(--raised);
 }
 .page-menu .glyph {
   flex: none;
@@ -126,7 +86,7 @@
 .page-menu .glyph:last-child:not(:first-child) {
   width: 13px;
   height: 13px;
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 .crumb a:hover {
   color: var(--text);
@@ -166,7 +126,8 @@
   height: 16px;
 }
 .doc-updated {
-  margin: 0 0 0 auto;
+  margin: 0;
+  margin-inline-start: auto;
   color: var(--faint);
 }
 

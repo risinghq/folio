@@ -1,0 +1,63 @@
+/*
+ * A list of links under the button that opens it. It grows from the corner
+ * under that button, and leaves faster than it came.
+ */
+
+.menu {
+  position-area: block-end span-inline-start;
+  position-try-fallbacks: flip-block;
+  inset: auto;
+  margin: 6px 0;
+  padding: 4px;
+  font-size: 14px;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: 0 16px 40px -16px oklch(0 0 0 / 0.35);
+  transform-origin: top right;
+  opacity: 0;
+  transform: scale(0.96);
+  transition:
+    opacity 0.12s,
+    transform 0.12s var(--ease),
+    display 0.12s allow-discrete,
+    overlay 0.12s allow-discrete;
+}
+.menu:dir(rtl) {
+  transform-origin: top left;
+}
+.menu:popover-open {
+  opacity: 1;
+  transform: none;
+  transition-duration: 0.18s;
+}
+@starting-style {
+  .menu:popover-open {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+.menu a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: var(--r-sm);
+}
+.menu a:hover {
+  color: var(--text);
+  background: var(--raised);
+}
+.menu a[aria-current] {
+  color: var(--text);
+  font-weight: 500;
+}
+.menu a[aria-current]::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin-inline-start: auto;
+  border-radius: 50%;
+  background: var(--accent);
+}

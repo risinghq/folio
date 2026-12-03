@@ -26,7 +26,7 @@ async function copy(
           ),
         }),
       ]));
-  caption.textContent = "Copied";
+  caption.textContent = document.body.dataset.copied ?? "";
   setTimeout(() => (caption.textContent = label), 1500);
 }
 
@@ -181,9 +181,16 @@ function setupSearch(): void {
   const button = document.querySelector<HTMLButtonElement>(".search-button");
   const url = button?.dataset.search;
   if (!button || !url) return;
+  const labels = {
+    search: button.ariaLabel ?? "",
+    results: button.dataset.results ?? "",
+    noResults: button.dataset.noResults ?? "",
+  };
   let search: Promise<Search> | undefined;
   const load = () => {
-    search ??= import("./search.ts").then((module) => module.createSearch(url));
+    search ??= import("./search.ts").then((module) =>
+      module.createSearch(url, labels),
+    );
     // A failed load is tried again on the next intent.
     search.catch(() => (search = undefined));
     return search;

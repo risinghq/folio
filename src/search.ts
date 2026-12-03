@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 
 import MiniSearch from "minisearch";
 
-import type { Routes } from "./layout.ts";
 import type { RenderedPage } from "./markdown.ts";
 import { indexOptions, type SearchSection } from "./search-options.ts";
 import type { Site } from "./site.ts";
@@ -61,12 +60,11 @@ export function pageSections(page: RenderedPage, url: string): SearchSection[] {
   return sections;
 }
 
-/** The search index of every manual page, as the JSON the browser loads. */
-export function searchIndex(site: Site, routes: Routes): string {
+/** The search index of one language's pages, as the JSON the browser loads. */
+export function searchIndex(site: Site): string {
   const search = new MiniSearch<SearchSection>(indexOptions);
-  for (const entry of site.pages) {
-    const page = site.rendered.get(entry.slug);
-    if (page) search.addAll(pageSections(page, routes.page(entry.slug)));
+  for (const [slug, page] of site.rendered) {
+    search.addAll(pageSections(page, site.routes.page(slug)));
   }
   return JSON.stringify(search);
 }

@@ -40,7 +40,7 @@
   :scope ul,
   :scope ol {
     margin: 0 0 18px;
-    padding-left: 22px;
+    padding-inline-start: 22px;
   }
   :scope li {
     margin-bottom: 6px;
@@ -91,7 +91,7 @@
   }
   :scope th {
     padding: 10px 16px;
-    text-align: left;
+    text-align: start;
     background: var(--surface);
     font: 500 12px var(--mono);
     color: var(--faint);
@@ -110,8 +110,9 @@
 
   :scope blockquote {
     margin: 0 0 24px;
-    padding: 2px 0 2px 18px;
-    border-left: 2px solid var(--line);
+    padding-block: 2px;
+    padding-inline-start: 18px;
+    border-inline-start: 2px solid var(--line);
     color: var(--muted);
   }
   :scope .callout {
@@ -120,7 +121,7 @@
     padding: 14px 18px;
     background: var(--surface);
     border: 1px solid var(--line-subtle);
-    border-left: 3px solid var(--kind);
+    border-inline-start: 3px solid var(--kind);
     border-radius: var(--r-md);
   }
   :scope .callout[data-kind="tip"] {

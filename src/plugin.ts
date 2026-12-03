@@ -10,14 +10,7 @@ import { readCheckout } from "./checkout.ts";
 import { cacheHeaders, vercelRoutes, writeVercelOutput } from "./hosts.ts";
 import { iconFiles, iconLinks, logoUri, readLogo, type Logo } from "./icons.ts";
 import { exportedIslands, missingIslands } from "./island-names.ts";
-import {
-  homePage,
-  manualPage,
-  notFoundPage,
-  routesFor,
-  type Assets,
-  type Routes,
-} from "./layout.ts";
+import { homePage, manualPage, notFoundPage } from "./layout.ts";
 import { docsFile } from "./links.ts";
 import { escapeHtml, type RenderedPage } from "./markdown.ts";
 import { markdownPath, pageRoute, prefersMarkdown } from "./negotiate.ts";
@@ -29,7 +22,8 @@ import {
   type ResolvedOptions,
 } from "./options.ts";
 import { searchFile, searchIndex } from "./search.ts";
-import { loadSite, type Site } from "./site.ts";
+import { alternatesOf, loadSites, untranslatedIn, type Site } from "./site.ts";
+import { isLatin } from "./text.ts";
 import { accentOf, fontsOf, themeCss } from "./theme.ts";
 
 const entryId = "virtual:folio/entry";
@@ -150,20 +144,19 @@ function speculationRules(base: string): string {
   return `<script type="speculationrules">${JSON.stringify(rules)}</script>`;
 }
 
-/** The dev server builds the search index on each request, so it has no hash. */
-const devSearchPath = (base: string) => `${base}search.json`;
-
-/** The home page and every manual page, for search engines. */
-function sitemap(routes: Routes, site: Site): string {
-  const urls = [
-    [routes.home, "index.md"],
-    ...site.pages.map((p) => [routes.page(p.slug), `${p.slug}.md`]),
-  ]
-    .map(([path, file]) => {
-      const loc = `<loc>${escapeHtml(routes.absolute(path!) ?? path!)}</loc>`;
-      const date = site.updated.get(file!);
-      return `<url>${loc}${date ? `<lastmod>${date}</lastmod>` : ""}</url>`;
-    })
+/** The home page and every manual page of each language, for search engines. */
+function sitemap(sites: Site[]): string {
+  const urls = sites
+    .flatMap(({ routes, folder, pages, updated }) =>
+      [
+        [routes.home, `${folder}index.md`] as const,
+        ...pages.map((p) => [routes.page(p.slug), `${p.slug}.md`] as const),
+      ].map(([path, file]) => {
+        const loc = `<loc>${escapeHtml(routes.absolute(path) ?? path)}</loc>`;
+        const date = updated.get(file);
+        return `<url>${loc}${date ? `<lastmod>${date}</lastmod>` : ""}</url>`;
+      }),
+    )
     .join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
@@ -172,28 +165,31 @@ ${urls}
 `;
 }
 
-function robots(routes: Routes): string {
-  return `User-agent: *\nAllow: /\n\nSitemap: ${routes.absolute(`${routes.home}sitemap.xml`)}\n`;
+function robots({ routes }: Site): string {
+  return `User-agent: *\nAllow: /\n\nSitemap: ${routes.absolute(`${routes.root}sitemap.xml`)}\n`;
 }
 
-/** The social card of the home page and of each manual page. */
-function cards(
-  options: ResolvedOptions,
-  routes: Routes,
-  site: Site,
-  logo: Logo | undefined,
-) {
+/**
+ * The social card of the home page and of each manual page. The cards' font
+ * has only Latin letters, so a language in another script has no cards of its
+ * own, and the site's card has no summary in it.
+ */
+function cards(options: ResolvedOptions, site: Site, logo: Logo | undefined) {
+  const { routes } = site;
+  const latin = isLatin(site.language);
+  if (!latin && site.folder) return [];
   const host = options.url ? new URL(options.url).host : undefined;
   const mark = logo && { ...logo, src: logoUri(logo) };
   const home = {
     path: routes.card(),
     card: {
       title: options.title,
-      summary: options.description || site.home?.summary || "",
+      summary: latin ? site.description : "",
       host,
       logo: mark,
     },
   };
+  if (!latin) return [home];
   const pages = site.pages.map((page) => ({
     path: routes.card(page.slug),
     card: {
@@ -207,28 +203,50 @@ function cards(
   return [home, ...pages];
 }
 
+type Sites = [Site, ...Site[]];
+
+/** The language a page of the docs folder is in. */
+function siteOf(sites: Sites, slug: string): Site {
+  return (
+    sites.find(({ folder }) => folder && `${slug}/`.startsWith(folder)) ??
+    sites[0]
+  );
+}
+
+/** Every page under `docs/` in one language, its home page included. */
+function slugsOf({ folder, pages }: Site): string[] {
+  const slugs = pages.map((page) => page.slug);
+  return folder ? [folder.slice(0, -1), ...slugs] : slugs;
+}
+
 function renderRoute(
   route: Route,
-  site: Site,
+  sites: Sites,
   options: ResolvedOptions,
-  base: string,
-  assets: Assets,
+  head: string,
+  search: (site: Site) => string | undefined,
 ) {
-  const routes = routesFor(base, options.url);
-  const shared = { options, routes, pages: site.pages, assets };
-  if (route.kind === "home")
-    return { status: 200, html: homePage({ ...shared, home: site.home }) };
-  const page =
-    route.kind === "page" ? site.rendered.get(route.slug) : undefined;
-  if (route.kind === "page" && page) {
+  const slug = route.kind === "page" ? route.slug : undefined;
+  const site = siteOf(sites, slug ?? "");
+  const page = slug === undefined ? undefined : site.rendered.get(slug);
+  const shared = {
+    options,
+    routes: site.routes,
+    pages: site.pages,
+    language: site.language,
+    alternates: alternatesOf(sites, site, page && slug),
+    untranslated: untranslatedIn(sites, site),
+    assets: { head, search: search(site) },
+  };
+  if (route.kind === "home" || `${slug}/` === site.folder) {
+    const { home, description } = site;
+    return { status: 200, html: homePage({ ...shared, home, description }) };
+  }
+  if (slug !== undefined && page) {
+    const updated = site.updated.get(`${slug}.md`);
     return {
       status: 200,
-      html: manualPage({
-        ...shared,
-        slug: route.slug,
-        page,
-        updated: site.updated.get(`${route.slug}.md`),
-      }),
+      html: manualPage({ ...shared, slug, page, updated }),
     };
   }
   return { status: 404, html: notFoundPage(shared) };
@@ -244,11 +262,7 @@ const markdownType = "text/markdown; charset=utf-8";
 
 /** Whether a path under `base` can name one of the files for agents. */
 function agentPath(path: string, base: string): boolean {
-  const rest = path.slice(base.length);
-  return (
-    path.startsWith(base) &&
-    (rest.endsWith(".md") || rest === "llms.txt" || rest === "llms-full.txt")
-  );
+  return path.startsWith(base) && /\.md$|\/llms(?:-full)?\.txt$/.test(path);
 }
 
 /** The home page and every manual page, by source file. */
@@ -256,7 +270,9 @@ function pagesByFile(site: Site, docs: string): [string, RenderedPage][] {
   const pages = [...site.rendered].map(
     ([slug, page]): [string, RenderedPage] => [join(docs, `${slug}.md`), page],
   );
-  return site.home ? [...pages, [join(docs, "index.md"), site.home]] : pages;
+  return site.home
+    ? [...pages, [join(docs, site.folder, "index.md"), site.home]]
+    : pages;
 }
 
 export function folio(input: FolioOptions = {}): Plugin {
@@ -305,18 +321,19 @@ export function folio(input: FolioOptions = {}): Plugin {
       : undefined;
     const wanted = negotiated ?? (agentPath(path, config.base) ? path : null);
     const route = matchRoute(path, config.base);
-    const search = path === devSearchPath(config.base);
+    const search =
+      path.startsWith(config.base) && path.endsWith("/search.json");
     if (!route && !wanted && !search) return null;
-    const routes = routesFor(config.base, options.url);
-    const site = await loadSite(config.root, options, routes);
-    if (search) {
+    const sites = await loadSites(config.root, options, config.base);
+    const searched = sites.find(({ routes }) => routes.search === path);
+    if (searched) {
       const type = "application/json; charset=utf-8";
-      return { status: 200, type, body: searchIndex(site, routes) };
+      return { status: 200, type, body: searchIndex(searched) };
     }
     if (wanted) {
-      const file = agentFiles(site, options, routes).find(
-        (agent) => `${routes.home}${agent.path}` === wanted,
-      );
+      const file = sites
+        .flatMap((site) => agentFiles(site, options))
+        .find((agent) => `${config.base}${agent.path}` === wanted);
       if (file) {
         const type = file.path.endsWith(".md")
           ? markdownType
@@ -326,7 +343,7 @@ export function folio(input: FolioOptions = {}): Plugin {
     }
     if (!route) return null;
     if (route.kind === "file") {
-      if (!site.files.includes(route.path)) return null;
+      if (!sites.some(({ files }) => files.includes(route.path))) return null;
       return {
         status: 200,
         type: mediaTypes[extname(route.path).slice(1)] ?? "",
@@ -334,19 +351,16 @@ export function folio(input: FolioOptions = {}): Plugin {
       };
     }
     // transformIndexHtml adds the base to these paths.
-    const assets = {
-      head: [
-        iconLinks("/", icons),
-        `<script type="module" src="/@id/${entryId}"></script>`,
-      ].join("\n"),
-      search: devSearchPath(config.base),
-    };
+    const head = [
+      iconLinks("/", icons),
+      `<script type="module" src="/@id/${entryId}"></script>`,
+    ].join("\n");
     const { status, html } = renderRoute(
       route,
-      site,
+      sites,
       options,
-      config.base,
-      assets,
+      head,
+      (site) => site.routes.search,
     );
     return {
       status,
@@ -421,9 +435,10 @@ export function folio(input: FolioOptions = {}): Plugin {
         `<script type="module" src="${config.base}${entry.fileName}"></script>`,
         speculationRules(config.base),
       ].join("\n");
-      const routes = routesFor(config.base, options.url);
-      const site = await loadSite(config.root, options, routes);
-      const sourcePages = pagesByFile(site, options.docs);
+      const sites = await loadSites(config.root, options, config.base);
+      const sourcePages = sites.flatMap((site) =>
+        pagesByFile(site, options.docs),
+      );
       const exported = await islandNames(this);
       const missing = exported
         ? missingIslands(
@@ -448,57 +463,49 @@ export function folio(input: FolioOptions = {}): Plugin {
       };
       for (const icon of icons) if (!own(icon.file)) emit(icon.file, icon.body);
       if (options.url) {
-        if (!own("sitemap.xml")) emit("sitemap.xml", sitemap(routes, site));
+        if (!own("sitemap.xml")) emit("sitemap.xml", sitemap(sites));
         // Crawlers read robots.txt only at the host's root.
         if (config.base === "/" && !own("robots.txt"))
-          emit("robots.txt", robots(routes));
+          emit("robots.txt", robots(sites[0]));
         if (options.ogImage === undefined) {
-          const drawn = cards(options, routes, site, mark);
+          const drawn = sites.flatMap((site) => cards(options, site, mark));
           const images = await Promise.all(
             drawn.map(({ card }) => renderCard(card, accent.dark)),
           );
           drawn.forEach(({ path }, i) =>
-            emit(path.slice(routes.home.length), images[i]!),
+            emit(path.slice(config.base.length), images[i]!),
           );
         }
       }
+      const files = [...new Set(sites.flatMap((site) => site.files))];
       const sources = await Promise.all(
-        site.files.map((file) =>
-          readFile(join(config.root, options.docs, file)),
-        ),
+        files.map((file) => readFile(join(config.root, options.docs, file))),
       );
-      site.files.forEach((file, i) => emit(`docs/${file}`, sources[i]!));
+      files.forEach((file, i) => emit(`docs/${file}`, sources[i]!));
       if (config.base.startsWith("/") && !own("_headers")) {
         emit("_headers", cacheHeaders(config.base, config.build.assetsDir));
       }
       // GitHub Pages runs Jekyll on a branch without it, which renders the .md files.
       if (!own(".nojekyll")) emit(".nojekyll", "");
-      for (const file of agentFiles(site, options, routes)) {
-        if (!own(file.path)) emit(file.path, file.body);
+      const search = new Map<Site, string>();
+      for (const site of sites) {
+        for (const file of agentFiles(site, options)) {
+          if (!own(file.path)) emit(file.path, file.body);
+        }
+        const index = searchIndex(site);
+        const indexFile = searchFile(config.build.assetsDir, index);
+        emit(indexFile, index);
+        search.set(site, `${config.base}${indexFile}`);
       }
-      const index = searchIndex(site, routes);
-      const indexFile = searchFile(config.build.assetsDir, index);
-      emit(indexFile, index);
-      const assets = { head, search: `${config.base}${indexFile}` };
-      emit(
-        "index.html",
-        renderRoute({ kind: "home" }, site, options, config.base, assets).html,
-      );
-      emit(
-        "404.html",
-        renderRoute({ kind: "missing" }, site, options, config.base, assets)
-          .html,
-      );
-      for (const page of site.pages) {
-        const { html } = renderRoute(
-          { kind: "page", slug: page.slug },
-          site,
-          options,
-          config.base,
-          assets,
-        );
-        emit(`docs/${page.slug}/index.html`, html);
-        emit(`docs/${page.slug}.html`, html);
+      const render = (route: Route) =>
+        renderRoute(route, sites, options, head, (site) => search.get(site))
+          .html;
+      emit("index.html", render({ kind: "home" }));
+      emit("404.html", render({ kind: "missing" }));
+      for (const slug of sites.flatMap(slugsOf)) {
+        const html = render({ kind: "page", slug });
+        emit(`docs/${slug}/index.html`, html);
+        emit(`docs/${slug}.html`, html);
       }
       const serves = (path: string) =>
         [path, `${path}.html`, posix.join(path, "index.html")].some(
@@ -513,8 +520,7 @@ export function folio(input: FolioOptions = {}): Plugin {
     },
     async writeBundle({ dir }) {
       if (!process.env.VERCEL || !dir || !config.base.startsWith("/")) return;
-      const routes = routesFor(config.base, options.url);
-      const { pages } = await loadSite(config.root, options, routes);
+      const sites = await loadSites(config.root, options, config.base);
       writeVercelOutput(
         process.cwd(),
         dir,
@@ -522,7 +528,7 @@ export function folio(input: FolioOptions = {}): Plugin {
         vercelRoutes(
           config.base,
           config.build.assetsDir,
-          pages.map((page) => page.slug),
+          sites.flatMap(slugsOf),
         ),
       );
     },

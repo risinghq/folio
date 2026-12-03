@@ -5,6 +5,7 @@
 
 @scope (.prose) to (.island) {
   .code {
+    direction: ltr;
     margin: 0 0 24px;
     background: var(--bg-sunken);
     border: 1px solid var(--line-subtle);

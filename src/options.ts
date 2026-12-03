@@ -1,5 +1,6 @@
 import { posix } from "node:path";
 
+import type { Text } from "./text.ts";
 import type { ThemeOptions } from "./theme.ts";
 
 /** A link in the site header. */
@@ -25,6 +26,17 @@ export interface FolioOptions {
   description?: string;
   /** The manual's folder, relative to the Vite root. It holds `README.md`. */
   docs?: string;
+  /**
+   * The languages the manual is written in, as BCP 47 tags such as `en` and
+   * `pt-BR`. The first is the docs folder itself. Each other one is a folder
+   * inside it, named by its lowercase tag, with its own `README.md`.
+   */
+  languages?: [string, ...string[]];
+  /**
+   * The interface's words by language, such as `{ fr: { search: "Rechercher" } }`.
+   * English and Spanish are built in; a missing word shows in English.
+   */
+  text?: Record<string, Partial<Text>>;
   /** The repository's web address. Adds the GitHub link and "Edit this page". */
   repository?: string;
   /** The branch "Edit this page" opens. */
@@ -164,6 +176,8 @@ export function resolveOptions(
     repository: repositoryUrl(pkg.repository) ?? detected.repository,
     url: siteUrl(pkg.homepage) ?? detected.url,
     docs: "docs",
+    languages: ["en"],
+    text: {},
     branch: detected.branch ?? "master",
     docsPath: detected.docsPath ?? "docs",
     theme: {},

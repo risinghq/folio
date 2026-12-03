@@ -1,8 +1,15 @@
 import MiniSearch, { type SearchResult } from "minisearch";
 
-import { indexOptions, type SearchSection } from "../search-options.ts";
+import { fold, indexOptions, type SearchSection } from "../search-options.ts";
 
 const maxResults = 16;
+
+/** The dialog's words, in the page's language. */
+export interface SearchLabels {
+  search: string;
+  results: string;
+  noResults: string;
+}
 
 export interface Search {
   open(): void;
@@ -24,10 +31,16 @@ function marked(text: string, terms: string[]): (Node | string)[] {
   const escaped = terms.map((term) =>
     term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
   );
-  const pattern = new RegExp(`(${escaped.join("|")})`, "gi");
-  return text
-    .split(pattern)
-    .map((part, i) => (i % 2 ? element("mark", {}, part) : part));
+  // Terms are folded. A match's place holds in the text while both are as long.
+  const folded = fold(text);
+  const searched = folded.length === text.length ? folded : text;
+  let from = 0;
+  return searched
+    .split(new RegExp(`(${escaped.join("|")})`, "gi"))
+    .map(({ length }, i) => {
+      const part = text.slice(from, (from += length));
+      return i % 2 ? element("mark", {}, part) : part;
+    });
 }
 
 function resultItem(result: SearchResult, index: number): HTMLLIElement {
@@ -57,18 +70,21 @@ function resultItem(result: SearchResult, index: number): HTMLLIElement {
 }
 
 /** The search dialog over a loaded index. Results update on every keystroke. */
-function searchDialog(index: MiniSearch<SearchSection>): {
+function searchDialog(
+  index: MiniSearch<SearchSection>,
+  labels: SearchLabels,
+): {
   dialog: HTMLDialogElement;
   input: HTMLInputElement;
 } {
   const input = element("input", {
     type: "search",
-    placeholder: "Search the manual",
+    placeholder: labels.search,
     autocomplete: "off",
     spellcheck: false,
   });
   input.setAttribute("role", "combobox");
-  input.setAttribute("aria-label", "Search the manual");
+  input.setAttribute("aria-label", labels.search);
   input.setAttribute("aria-controls", "search-results");
   input.setAttribute("aria-expanded", "false");
   const list = element("ul", {
@@ -76,11 +92,11 @@ function searchDialog(index: MiniSearch<SearchSection>): {
     className: "search-results",
   });
   list.setAttribute("role", "listbox");
-  list.setAttribute("aria-label", "Results");
+  list.setAttribute("aria-label", labels.results);
   const empty = element(
     "p",
     { className: "search-empty", hidden: true },
-    "No results",
+    labels.noResults,
   );
   const close = element(
     "button",
@@ -94,7 +110,7 @@ function searchDialog(index: MiniSearch<SearchSection>): {
     list,
     empty,
   );
-  dialog.setAttribute("aria-label", "Search the manual");
+  dialog.setAttribute("aria-label", labels.search);
 
   let active = -1;
   const items = () => list.querySelectorAll<HTMLLIElement>("[role=option]");
@@ -150,7 +166,10 @@ function searchDialog(index: MiniSearch<SearchSection>): {
 }
 
 /** Loads the index at `url`; the dialog is built when it first opens. */
-export async function createSearch(url: string): Promise<Search> {
+export async function createSearch(
+  url: string,
+  labels: SearchLabels,
+): Promise<Search> {
   const response = await fetch(url);
   if (!response.ok)
     throw new Error(`folio: ${url} answered ${response.status}`);
@@ -162,7 +181,7 @@ export async function createSearch(url: string): Promise<Search> {
   return {
     open() {
       if (!built) {
-        built = searchDialog(index);
+        built = searchDialog(index, labels);
         document.body.append(built.dialog);
       }
       if (built.dialog.open) return;

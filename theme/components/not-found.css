@@ -4,7 +4,7 @@
   padding: 0 24px;
 }
 .not-found ul {
-  padding-left: 20px;
+  padding-inline-start: 20px;
 }
 .not-found a {
   text-decoration: underline;
