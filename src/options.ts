@@ -3,9 +3,12 @@ import { posix } from "node:path";
 import type { Text } from "./text.ts";
 import type { ThemeOptions } from "./theme.ts";
 
+/** One text for every language, or one by language tag. */
+export type Words = string | Record<string, string>;
+
 /** A link in the site header. */
 export interface NavLink {
-  text: string;
+  text: Words;
   href: string;
 }
 
@@ -29,8 +32,7 @@ export interface FolioOptions {
   /**
    * The languages the manual is written in, as BCP 47 tags such as `en` and
    * `pt-BR`. The first is the default. One is written in the docs folder itself.
-   * Each other one is a folder inside it, named by its lowercase tag, with its
-   * own `README.md`.
+   * Each other one is a folder inside it, named by its lowercase tag.
    */
   languages?: [string, ...string[]];
   /**
@@ -64,7 +66,7 @@ export interface FolioOptions {
   /** Extra header links, after "Manual". */
   nav?: NavLink[];
   /** A footer line, as HTML. */
-  footer?: string;
+  footer?: Words;
   /**
    * The site's public address, such as `https://example.com`. Enables the
    * canonical link, absolute Open Graph URLs, social cards and the sitemap.

@@ -458,7 +458,7 @@ export function folio(input: FolioOptions = {}): Plugin {
     configureServer(server) {
       const docs = join(config.root, options.docs);
       server.watcher.add(docs);
-      server.watcher.on("change", (file) => {
+      server.watcher.on("all", (_, file) => {
         if (file.startsWith(docs)) server.ws.send({ type: "full-reload" });
       });
       server.middlewares.use(async (req, res, next) => {

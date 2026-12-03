@@ -58,9 +58,8 @@ match opens at its heading. A match in a heading ranks above a match in the
 text. A word matches from its start and through a small typo. The search reads
 the text a reader sees, code included.
 
-The build writes the index to `assets/search-<hash>.json`. The browser loads it,
-and the search code, when the reader first points at or focuses the button or
-presses a shortcut.
+The search loads when the reader first reaches for it, so a page costs nothing
+extra until then.
 
 ## The home page
 
@@ -115,10 +114,9 @@ markdown link to an `http` or `https` address gets `rel="noreferrer"`.
 
 ## Code blocks
 
-Shiki highlights a fenced block in any language it knows. The build loads a
-grammar only when a page uses it. A language Shiki does not know renders as
-plain text. Each block shows its language and a Copy button. A label in brackets
-after the language replaces it, to name a file:
+Shiki highlights a fenced block in any language it knows. A language Shiki does
+not know renders as plain text. Each block shows its language and a Copy button.
+A label in brackets after the language replaces it, to name a file:
 
 ````md
 ```ts [vite.config.ts]

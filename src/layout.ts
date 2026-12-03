@@ -7,7 +7,11 @@ import {
   trailingIsland,
   type RenderedPage,
 } from "./markdown.ts";
-import { repositoryFileUrl, type ResolvedOptions } from "./options.ts";
+import {
+  repositoryFileUrl,
+  type ResolvedOptions,
+  type Words,
+} from "./options.ts";
 import type { Routes } from "./routes.ts";
 import type { Borrowed } from "./site.ts";
 import { english, isLatin, type Language, type Text } from "./text.ts";
@@ -244,7 +248,10 @@ function header(input: PageInput, inManual: boolean): string {
   const { text } = input.language ?? english;
   const manual = `<a href="${routes.page(pages[0]?.slug ?? "")}"${inManual ? ' aria-current="true"' : ""}>${escapeHtml(text.manual)}</a>`;
   const links = [
-    ...options.nav,
+    ...options.nav.map(({ text: words, href }) => ({
+      text: inLanguage(words, input),
+      href,
+    })),
     ...(options.npm
       ? [{ text: "npm", href: `https://www.npmjs.com/package/${options.npm}` }]
       : []),
@@ -355,10 +362,16 @@ function pager(input: PageInput, index: number): string {
   return `<nav class="pager" aria-label="${escapeHtml(text.pages)}">${link(-1, "prev", escapeHtml(text.previous))}${link(1, "next", escapeHtml(text.next))}</nav>`;
 }
 
-function footer(options: ResolvedOptions): string {
-  return options.footer
-    ? `<footer class="site-footer">${options.footer}</footer>`
-    : "";
+/** An option's words in the page's language, or else in the default one. */
+function inLanguage(words: Words, input: PageInput): string {
+  if (typeof words === "string") return words;
+  const { options, language = english } = input;
+  return words[language.code] ?? words[options.languages[0]] ?? "";
+}
+
+function footer(input: PageInput): string {
+  const html = inLanguage(input.options.footer, input);
+  return html && `<footer class="site-footer">${html}</footer>`;
 }
 
 /** Links that open a chat about the page; the chat reads its markdown from the site's URL. */
@@ -436,7 +449,7 @@ function manualBody(
   input: PageInput,
   { slug, title, main, banner = "", aside = "" }: ManualParts,
 ): string {
-  const { options, routes, pages, language = english } = input;
+  const { routes, pages, language = english } = input;
   const index = pages.findIndex((entry) => entry.slug === slug);
   const number = index === -1 ? "" : pageNumber(index);
   const first = routes.page(pages[0]?.slug ?? "");
@@ -458,7 +471,7 @@ ${main}
 </main>
 ${aside}
 </div>
-${footer(options)}`;
+${footer(input)}`;
 }
 
 export function manualPage(input: ManualPageInput): string {
@@ -559,7 +572,7 @@ export function homePage(input: HomePageInput): string {
     : `<main id="content" class="not-found"><h1>${escapeHtml(options.title)}</h1><p><a href="${first}">${escapeHtml(text.readManual)}</a></p></main>`;
   const body = `${header(input, false)}${notice(input)}
 ${main}
-${footer(options)}`;
+${footer(input)}`;
   return document(
     {
       title: options.title,
@@ -587,7 +600,7 @@ export function notFoundPage(input: PageInput): string {
   const title = escapeHtml(text.notFound);
   const body = `${header(input, false)}${notice(input)}
 <main id="content" class="not-found"><h1>${title}</h1><p>${escapeHtml(text.pagesExist)}</p><ul>${items}</ul></main>
-${footer(options)}`;
+${footer(input)}`;
   return document(
     { title: `${text.notFound} · ${options.title}`, description: "", body },
     input,

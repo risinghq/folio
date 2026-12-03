@@ -46,4 +46,4 @@ A project with its own Vite config adds the `folio()` plugin instead.
 ## Links
 
 - [Getting started](https://opensource.rising.sh/folio/docs/getting-started)
-- [Development and releases](docs/development.md)
+- [Contributing](.github/contributing.md)

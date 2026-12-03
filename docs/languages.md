@@ -10,24 +10,27 @@ A manual can be written in more than one language. Name them in
 ```
 
 The manual you already have stays in `docs/`. Each other language is a folder
-inside it, named by its tag in lowercase. The folder has its own index, and a
-page has the same file name in every language:
+inside it, named by its tag in lowercase. A page has the same file name in every
+language:
 
 ```text
 docs/
   README.md
   getting-started.md
   es/
-    README.md
     getting-started.md
   pt-br/
-    README.md
     getting-started.md
 ```
 
 `docs/es/getting-started.md` is served at `/docs/es/getting-started`, and
 `docs/es/index.md` is the Spanish home page at `/docs/es`. The header gets a
-menu that opens the same page in another language.
+menu that opens the same page in another language. This manual is in English and
+Spanish, so you can try it here.
+
+The pages of a folder follow the order of `docs/README.md`, each under its own
+title. Give the folder a `README.md` to order them another way, or to translate
+the names of the groups.
 
 ## Change the default
 
@@ -68,6 +71,23 @@ them:
 ```
 
 [`src/text.ts`](../src/text.ts) lists every word.
+
+Your own header links and footer take one text for every language, or one for
+each:
+
+```json
+{
+  "folio": {
+    "languages": ["en", "es"],
+    "nav": [
+      { "text": { "en": "Changelog", "es": "Cambios" }, "href": "/changelog" }
+    ],
+    "footer": { "en": "MIT licensed.", "es": "Con licencia MIT." }
+  }
+}
+```
+
+An [island](islands.md#the-pages-language) learns the page's language too.
 
 A language written from right to left, such as Arabic, mirrors the page. Code
 stays left to right.

@@ -38,6 +38,17 @@ export: an object literal, or a constant bound to one. When a spread or a
 computed key hides the names, the check passes, and the browser logs the error
 instead.
 
+## The page's language
+
+folio passes the language of the text around an island as `lang`, so one island
+serves every [translation](languages.md):
+
+```ts
+export default function Counter(props: { lang: string }) {
+  return props.lang === "es" ? "Sumar uno" : "Add one";
+}
+```
+
 ## Styles
 
 The article's styles stop at an island: its headings, lists, links and code

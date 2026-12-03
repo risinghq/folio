@@ -32,6 +32,7 @@ export default defineConfig({
     folio({
       docs: "../docs",
       islands: "src/islands.ts",
+      languages: ["en", "es"],
       versions: { "0.0.1": "v0.0.1" },
     }),
   ],

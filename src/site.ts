@@ -8,7 +8,7 @@ import { imageSize } from "image-size";
 import type { Alternate } from "./layout.ts";
 import type { LinkContext } from "./links.ts";
 import { readManual, type PageEntry } from "./manual.ts";
-import { renderPage, type RenderedPage } from "./markdown.ts";
+import { pageTitle, renderPage, type RenderedPage } from "./markdown.ts";
 import { repositoryFileUrl, type ResolvedOptions } from "./options.ts";
 import { routesFor, type Routes } from "./routes.ts";
 import { languageOf, type Language } from "./text.ts";
@@ -91,7 +91,7 @@ function readImageSize(
 const folderOf = (code: string) => `${code.toLowerCase()}/`;
 
 export function hasFolder(dir: string, code: string): boolean {
-  return existsSync(join(dir, folderOf(code), "README.md"));
+  return existsSync(join(dir, folderOf(code)));
 }
 
 /** The language written in the docs folder itself: the one with no folder there. */
@@ -107,9 +107,7 @@ export function rootLanguage(
       `folio: ${docs}/README.md has no language. Every one of ${languages.join(", ")} has a folder, so move one of them into ${docs}`,
     );
   if (extra.length > 0) {
-    const missing = [root, ...extra].map((code) =>
-      join(docs, folderOf(code), "README.md"),
-    );
+    const missing = [root, ...extra].map((code) => join(docs, folderOf(code)));
     throw new Error(
       `folio: ${docs} holds one language and each other one needs a folder, but none of these exists: ${missing.join(", ")}`,
     );
@@ -117,15 +115,35 @@ export function rootLanguage(
   return root;
 }
 
-/** The pages a language's index lists, with slugs from the docs folder. */
+/**
+ * The pages of a language, with slugs from the docs folder. A language's
+ * folder may hold an index of its own. Without one, its pages follow the docs
+ * folder's index, each under its own title.
+ */
 async function readIndex(
   dir: string,
   folder: string,
   docs: string,
 ): Promise<PageEntry[]> {
-  const source = await readFile(join(dir, folder, "README.md"), "utf8");
-  const pages = readManual(source, join(docs, folder, "README.md"));
-  return pages.map((page) => ({ ...page, slug: `${folder}${page.slug}` }));
+  const index = join(folder, "README.md");
+  if (!folder || existsSync(join(dir, index))) {
+    const source = await readFile(join(dir, index), "utf8");
+    const pages = readManual(source, join(docs, index));
+    return pages.map((page) => ({ ...page, slug: `${folder}${page.slug}` }));
+  }
+  const translated = (await readIndex(dir, "", docs))
+    .map((page) => ({ ...page, slug: `${folder}${page.slug}` }))
+    .filter(({ slug }) => existsSync(join(dir, `${slug}.md`)));
+  if (translated.length === 0)
+    throw new Error(
+      `folio: ${join(docs, folder)} has no page that ${join(docs, "README.md")} lists`,
+    );
+  return Promise.all(
+    translated.map(async (page) => {
+      const source = await readFile(join(dir, `${page.slug}.md`), "utf8");
+      return { ...page, title: pageTitle(source) || page.title };
+    }),
+  );
 }
 
 /** A page of the docs folder itself whose address a language or a version takes. */

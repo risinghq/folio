@@ -34,8 +34,8 @@ A project with its own Vite config passes the same object to the plugin,
 | `text`        | `{}`                      | The interface's words by language. See [Languages](languages.md#the-interface).           |
 | `versions`    | `{}`                      | Older versions of the manual and their git tags. See [Versions](versions.md).             |
 | `islands`     | —                         | A module mapping island names to loaders.                                                 |
-| `nav`         | `[]`                      | Extra header links, after "Manual".                                                       |
-| `footer`      | `""`                      | A footer line, as HTML.                                                                   |
+| `nav`         | `[]`                      | Extra header links, after "Manual". [Translatable](languages.md#the-interface).           |
+| `footer`      | `""`                      | A footer line, as HTML. [Translatable](languages.md#the-interface).                       |
 | `url`         | `homepage`                | The site's public address. Adds the sitemap, canonical links, social cards and Ask links. |
 | `ogImage`     | a card per page           | The image every page shares: a URL or a path under the base. `false` shares none.         |
 

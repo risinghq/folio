@@ -3,8 +3,17 @@ import { createComponent, type Component } from "solid-js";
 
 import type { Search } from "./search.ts";
 
+/** What folio passes to an island. */
+export interface IslandProps {
+  /** The language of the text around the island, such as `es`. */
+  lang: string;
+}
+
 /** Maps an island name to a loader of the module whose default export it mounts. */
-export type Islands = Record<string, () => Promise<{ default: Component }>>;
+export type Islands = Record<
+  string,
+  () => Promise<{ default: Component<IslandProps> }>
+>;
 
 const themeKey = "folio-theme";
 
@@ -218,7 +227,8 @@ async function mount(el: HTMLElement, islands: Islands): Promise<void> {
   }
   const { default: island } = await load();
   el.replaceChildren();
-  render(() => createComponent(island, {}), el);
+  const lang = el.closest<HTMLElement>("[lang]")?.lang ?? "";
+  render(() => createComponent(island, { lang }), el);
   el.dataset.mounted = "";
 }
 

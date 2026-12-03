@@ -33,7 +33,13 @@ async function buildManual(languages: FolioOptions["languages"]) {
     logLevel: "silent",
     build: { outDir: out, emptyOutDir: true },
     plugins: [
-      folio({ title: "Boxes", url: "https://example.com/boxes", languages }),
+      folio({
+        title: "Boxes",
+        url: "https://example.com/boxes",
+        languages,
+        nav: [{ text: { en: "Changes", es: "Cambios" }, href: "/changes" }],
+        footer: { en: "Free to use.", es: "De uso libre." },
+      }),
     ],
   });
 }
@@ -61,6 +67,18 @@ describe("a manual in three languages", () => {
     expect(open("docs/start.html").documentElement.lang).toBe("en");
   });
 
+  it("writes the header links and footer in the page's language, or the default", () => {
+    const words = (file: string) => {
+      const page = open(file);
+      return [
+        page.querySelector(".site-nav a[href='/changes']")?.textContent,
+        page.querySelector(".site-footer")?.textContent,
+      ];
+    };
+    expect(words("docs/es/start.html")).toEqual(["Cambios", "De uso libre."]);
+    expect(words("docs/ar/start.html")).toEqual(["Changes", "Free to use."]);
+  });
+
   it("switches to the same page, translated or not", () => {
     expect(links(open("docs/start.html"), "#languages a")).toEqual([
       ["English", "/boxes/docs/start"],
@@ -71,6 +89,12 @@ describe("a manual in three languages", () => {
       ["English", "/boxes/docs/settings"],
       ["Español", "/boxes/docs/es/settings"],
       ["العربية", "/boxes/docs/ar/settings"],
+    ]);
+  });
+
+  it("lists a folder with no index in the default order, by its own titles", () => {
+    expect(links(open("docs/ar/start.html"), ".sidebar ol a")).toEqual([
+      ["01البداية", "/boxes/docs/ar/start"],
     ]);
   });
 
