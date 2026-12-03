@@ -18,6 +18,8 @@ site.
 - **Code.** Every Shiki language, diffs, highlighted lines and tabs.
 - **Layers.** A list becomes a drawing of your architecture that readers can
   click through.
+- **Languages.** A folder per translation, with its own search and a menu to
+  switch.
 - **Agents.** Each page is also served as Markdown, with an `llms.txt`.
 - **Your theme.** One accent colour, a font name and a logo set the pages, the
   icons and the social cards.

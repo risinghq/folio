@@ -46,7 +46,7 @@ output {
 
 .skip {
   position: absolute;
-  left: 16px;
+  inset-inline-start: 16px;
   top: -64px;
   z-index: 40;
   padding: 8px 12px;

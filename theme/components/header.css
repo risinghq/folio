@@ -42,8 +42,7 @@
   display: flex;
   align-self: stretch;
   gap: 28px;
-  margin-left: auto;
-  margin-right: 12px;
+  margin-inline: auto 12px;
   font-size: 14px;
 }
 .site-nav a {
@@ -62,7 +61,8 @@
   border-bottom-color: var(--accent);
 }
 
-.theme-toggle {
+.theme-toggle,
+.language-toggle {
   display: grid;
   place-items: center;
   width: 36px;
@@ -77,11 +77,20 @@
     border-color 0.15s,
     transform 0.12s var(--ease);
 }
-.theme-toggle:hover {
+.theme-toggle:hover,
+.language-toggle:is(:hover, :has(+ :popover-open)) {
   border-color: var(--faint);
 }
-.theme-toggle:active {
+.theme-toggle:active,
+.language-toggle:active {
   transform: scale(0.94);
+}
+.language-toggle .glyph {
+  width: 18px;
+  height: 18px;
+}
+.language-menu {
+  min-width: 152px;
 }
 .theme-toggle::before {
   content: "";
@@ -97,7 +106,7 @@
   .version {
     display: none;
   }
-  .theme-toggle {
-    margin-left: auto;
+  .brand {
+    margin-inline-end: auto;
   }
 }

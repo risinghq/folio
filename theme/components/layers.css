@@ -8,6 +8,7 @@
   .layers {
     --plate: 58%;
     --inset: 24px;
+    direction: ltr;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     margin: 0 0 24px;

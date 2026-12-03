@@ -1,10 +1,10 @@
 import { Marked, type Token, type Tokens } from "marked";
 
-import type { Routes } from "./layout.ts";
 import { resolveAsset, resolveLink, rewriteHtml } from "./links.ts";
 import { groupPages } from "./manual.ts";
 import { islandComment, splitFrontmatter } from "./markdown.ts";
 import type { ResolvedOptions } from "./options.ts";
+import type { Routes } from "./routes.ts";
 import type { Site } from "./site.ts";
 
 /** A path as a full URL when the site's address is known, else as it is. */
@@ -21,16 +21,15 @@ function link(routes: Routes, path: string): string {
 function portable(
   source: string,
   site: Site,
-  options: ResolvedOptions,
-  routes: Routes,
   htmlUrl: string,
-  slug?: string,
+  slug: string,
 ): string {
+  const { routes } = site;
   const context = {
     ...site.links,
     pageUrl: (page: string) => link(routes, routes.markdown(page)),
     fileUrl: (file: string) => link(routes, routes.file(file)),
-    siteUrl: (path: string) => link(routes, `${routes.home}${path}`),
+    siteUrl: (path: string) => link(routes, `${routes.root}${path}`),
     slug,
   };
   const linkTo = (href: string) => resolveLink(href, context).url;
@@ -85,11 +84,8 @@ export interface AgentFile {
  * `<slug>.md` beside its page, `index.md` for the home page, and the
  * `llms.txt` index and `llms-full.txt` of llmstxt.org.
  */
-export function agentFiles(
-  site: Site,
-  options: ResolvedOptions,
-  routes: Routes,
-): AgentFile[] {
+export function agentFiles(site: Site, options: ResolvedOptions): AgentFile[] {
+  const { routes, description } = site;
   const index = link(routes, routes.llms);
   const footer = `\n\nThe manual's pages are listed in [llms.txt](${index}).\n`;
   const pages = site.pages.map((page) => {
@@ -97,8 +93,6 @@ export function agentFiles(
     const body = portable(
       site.sources.get(page.slug) ?? "",
       site,
-      options,
-      routes,
       htmlUrl,
       page.slug,
     ).trimEnd();
@@ -118,19 +112,17 @@ export function agentFiles(
     const body = portable(
       site.homeSource,
       site,
-      options,
-      routes,
       link(routes, routes.home),
+      `${site.folder}index`,
     ).trimEnd();
     const head = frontmatter({
       title: options.title,
-      description: options.description || site.home?.summary,
+      description,
       url: routes.absolute(routes.home),
     });
     files.push({ path: routes.markdown(), body: `${head}${body}${footer}` });
   }
 
-  const summary = options.description || site.home?.summary || "";
   // One section per group of the manual's index, as llmstxt.org lists files.
   const sections = groupPages(site.pages)
     .map(({ group, pages: grouped }) => {
@@ -141,10 +133,10 @@ export function agentFiles(
           return `- [${page.title}](${url})${about ? `: ${about}` : ""}`;
         })
         .join("\n");
-      return `## ${group ?? "Manual"}\n\n${list}\n\n`;
+      return `## ${group ?? site.language.text.manual}\n\n${list}\n\n`;
     })
     .join("");
-  const title = `# ${options.title}\n\n${summary ? `> ${summary}\n\n` : ""}`;
+  const title = `# ${options.title}\n\n${description ? `> ${description}\n\n` : ""}`;
   files.push({
     path: routes.llms,
     body: `${title}${sections}## Optional\n\n- [Every page in one file](${link(routes, routes.llmsFull)})\n`,
@@ -155,6 +147,6 @@ export function agentFiles(
   });
   return files.map((file) => ({
     ...file,
-    path: file.path.slice(routes.home.length),
+    path: file.path.slice(routes.root.length),
   }));
 }

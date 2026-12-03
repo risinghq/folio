@@ -36,6 +36,9 @@ then adds search and the [islands](islands.md).
 | [`src/checkout.ts`](../src/checkout.ts) | What git and CI say about the repository.              |
 | [`src/hosts.ts`](../src/hosts.ts)       | The files and routes a host needs.                     |
 | [`src/manual.ts`](../src/manual.ts)     | The order and groups of the pages.                     |
+| [`src/site.ts`](../src/site.ts)         | The pages of each language, read and rendered.         |
+| [`src/routes.ts`](../src/routes.ts)     | The address of each page and file.                     |
+| [`src/text.ts`](../src/text.ts)         | The words around a page, by language.                  |
 | [`src/markdown.ts`](../src/markdown.ts) | Markdown to HTML.                                      |
 | [`src/links.ts`](../src/links.ts)       | Where a link or an image of a page points.             |
 | [`src/layers.ts`](../src/layers.ts)     | The drawing of a layers figure.                        |

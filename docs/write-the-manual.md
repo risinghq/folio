@@ -47,8 +47,8 @@ they fold into the top of the page.
 
 The page's footer dates it by the last commit that changed its file. A file with
 no commit yet, or a shallow clone, gets no date. With the site's
-[`url`](options.md), the footer also links to ChatGPT and Claude with a prompt
-to read the page's markdown.
+[`url`](options.md), the menu beside Copy page also opens ChatGPT or Claude with
+a prompt to read the page's Markdown.
 
 ## Search
 

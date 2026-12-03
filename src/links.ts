@@ -16,6 +16,10 @@ export interface LinkContext {
   sourceUrl: (file: string) => string | undefined;
   /** The slug of the page the link is on. Relative links resolve from its folder. */
   slug?: string;
+  /** The folder of the page's language, such as `es/`. The default has none. */
+  folder?: string;
+  /** Every language's folder. A link to one goes to that language's home page. */
+  folders?: string[];
 }
 
 export interface LinkTarget {
@@ -40,15 +44,46 @@ function split(href: string): { path: string; suffix: string } {
 }
 
 /** A relative path as seen from the docs folder, from the page `slug`. */
-function fromPage(path: string, slug = "index"): string {
+function fromPage(path: string, slug: string): string {
   return posix.join(posix.dirname(slug), path);
 }
 
+/**
+ * The docs folder paths a link can mean, best first. A translated page's link
+ * also resolves as if it stood on the page it translates, so a copied page
+ * keeps its links and images.
+ */
+function places(path: string, context: LinkContext): [string, ...string[]] {
+  const { folder = "", slug = "index" } = context;
+  if (path.startsWith("/")) {
+    const file = posix.normalize(path.slice(1));
+    return folder ? [posix.join(folder, file), file] : [file];
+  }
+  const own = fromPage(path, slug);
+  return folder ? [own, fromPage(path, slug.slice(folder.length))] : [own];
+}
+
 function onSite(path: string, suffix: string, context: LinkContext) {
-  const sitePath = path.startsWith("/")
-    ? posix.normalize(path.slice(1))
-    : posix.join("docs", fromPage(path, context.slug));
+  const place = places(path, context).at(-1) ?? "";
+  const sitePath = path.startsWith("/") ? place : posix.join("docs", place);
   return { url: `${context.siteUrl(sitePath)}${suffix}`, sitePath };
+}
+
+/** What folio knows at a docs folder path, or none. */
+function known(file: string, context: LinkContext): LinkTarget | undefined {
+  const name = file.replace(/\.(?:md|html)$/, "").replace(/\/$/, "");
+  const page = [name, `${name}/index`].find((slug) =>
+    context.pages.some((entry) => entry.slug === slug),
+  );
+  if (page) return { url: context.pageUrl(page) };
+  if (name === "." || name === "index") return { url: context.siteUrl("") };
+  const home = name.replace(/\/index$/, "");
+  if (context.folders?.includes(`${home}/`))
+    return { url: context.pageUrl(home) };
+  if (!context.hasFile(file)) return undefined;
+  if (docsFile.test(file)) return { url: context.fileUrl(file), file };
+  const source = context.sourceUrl(file);
+  return source ? { url: source } : undefined;
 }
 
 /**
@@ -60,21 +95,9 @@ function onSite(path: string, suffix: string, context: LinkContext) {
 export function resolveLink(href: string, context: LinkContext): LinkTarget {
   const { path, suffix } = split(href);
   if (!path || external.test(href)) return { url: href };
-  const file = path.startsWith("/")
-    ? posix.normalize(path.slice(1))
-    : fromPage(path, context.slug);
-  const name = file.replace(/\.(?:md|html)$/, "").replace(/\/$/, "");
-  const page = [name, `${name}/index`].find((slug) =>
-    context.pages.some((entry) => entry.slug === slug),
-  );
-  if (page) return { url: `${context.pageUrl(page)}${suffix}` };
-  if (name === "." || name === "index")
-    return { url: `${context.siteUrl("")}${suffix}` };
-  if (context.hasFile(file)) {
-    if (docsFile.test(file))
-      return { url: `${context.fileUrl(file)}${suffix}`, file };
-    const source = context.sourceUrl(file);
-    if (source) return { url: `${source}${suffix}` };
+  for (const place of places(path, context)) {
+    const target = known(place, context);
+    if (target) return { ...target, url: `${target.url}${suffix}` };
   }
   return onSite(path, suffix, context);
 }
@@ -83,9 +106,10 @@ export function resolveLink(href: string, context: LinkContext): LinkTarget {
 export function resolveAsset(href: string, context: LinkContext): LinkTarget {
   const { path, suffix } = split(href);
   if (!path || external.test(href)) return { url: href };
-  const file = path.startsWith("/")
-    ? undefined
-    : docsFile.exec(fromPage(path, context.slug))?.[1];
+  const images = path.startsWith("/")
+    ? []
+    : places(path, context).filter((place) => docsFile.test(place));
+  const file = images.find(context.hasFile) ?? images[0];
   if (file) return { url: `${context.fileUrl(file)}${suffix}`, file };
   return onSite(path, suffix, context);
 }

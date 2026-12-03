@@ -15,8 +15,9 @@ import { build } from "vite";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { folio, type FolioOptions } from "../src/index.ts";
-import { manualPage, routesFor } from "../src/layout.ts";
+import { manualPage } from "../src/layout.ts";
 import { resolveOptions } from "../src/options.ts";
+import { routesFor } from "../src/routes.ts";
 
 const root = fileURLToPath(new URL("fixture", import.meta.url));
 const origin = "https://docs.example.com";

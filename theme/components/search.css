@@ -3,7 +3,8 @@
   align-items: center;
   gap: 8px;
   height: 36px;
-  padding: 0 6px 0 12px;
+  padding: 0;
+  padding-inline: 12px 6px;
   font: 14px var(--font);
   color: var(--faint);
   background: var(--bg-sunken);
@@ -28,7 +29,7 @@
   height: 16px;
 }
 .search-button kbd {
-  margin-left: 24px;
+  margin-inline-start: 24px;
   padding: 0 6px;
   font: 12px/20px var(--mono);
   border: 1px solid var(--line);
@@ -89,7 +90,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 12px 0 16px;
+  padding-inline: 16px 12px;
   border-bottom: 1px solid var(--line-subtle);
 }
 .search-bar input {
@@ -161,7 +162,6 @@
 
 @media (max-width: 820px) {
   .search-button {
-    margin-left: auto;
     width: 36px;
     padding: 0;
     justify-content: center;
@@ -169,9 +169,6 @@
   }
   .search-button :is(.search-label, kbd) {
     display: none;
-  }
-  .search-button + .theme-toggle {
-    margin-left: 0;
   }
   .search-dialog {
     margin-top: 16px;

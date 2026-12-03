@@ -14,6 +14,7 @@ import {
   type LinkContext,
   type LinkTarget,
 } from "./links.ts";
+import { english, type Text } from "./text.ts";
 
 export interface Heading {
   id: string;
@@ -46,6 +47,8 @@ export interface RenderContext extends LinkContext {
   imageSize?: (file: string) => { width: number; height: number };
   /** Renders a paragraph of nothing but links as a row of buttons. */
   actions?: boolean;
+  /** The words of callouts and code blocks. English when unset. */
+  text?: Text;
 }
 
 const frontmatterBlock = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
@@ -82,22 +85,27 @@ export function splitFrontmatter(source: string): {
   return { fields, body };
 }
 
-/** The callouts a `::: kind` container or a GitHub `> [!KIND]` alert makes, with their titles. */
-const calloutTitles: Record<string, string> = {
-  note: "Note",
-  info: "Info",
-  tip: "Tip",
-  important: "Important",
-  warning: "Warning",
-  caution: "Caution",
-  danger: "Danger",
-};
+/** The callouts a `::: kind` container or a GitHub `> [!KIND]` alert makes. */
+const calloutKinds = [
+  "note",
+  "info",
+  "tip",
+  "important",
+  "warning",
+  "caution",
+  "danger",
+  "details",
+] as const;
 
-/** A callout of `kind`. `label` is the title's HTML; without one the kind names it. */
-function callout(kind: string, label: string, inner: string): string {
-  const title = label || escapeHtml(calloutTitles[kind] ?? "");
+type CalloutKind = (typeof calloutKinds)[number];
+
+const isCallout = (kind: string): kind is CalloutKind =>
+  (calloutKinds as readonly string[]).includes(kind);
+
+/** A callout of `kind`. `title` is HTML. */
+function callout(kind: CalloutKind, title: string, inner: string): string {
   if (kind === "details")
-    return `<details class="callout" data-kind="details"><summary>${title || "Details"}</summary>${inner}</details>\n`;
+    return `<details class="callout" data-kind="details"><summary>${title}</summary>${inner}</details>\n`;
   return `<div class="callout" data-kind="${kind}" role="note"><p class="callout-title">${title}</p>${inner}</div>\n`;
 }
 
@@ -121,6 +129,7 @@ type ContainerRenderer = (
  */
 function containerExtension(
   renderers: Record<string, ContainerRenderer>,
+  text: Text,
 ): TokenizerAndRendererExtension {
   return {
     name: "container",
@@ -137,11 +146,7 @@ function containerExtension(
           src,
         );
       const kind = match?.[2] ?? "";
-      if (
-        !match ||
-        !(kind in calloutTitles || kind === "details" || kind in renderers)
-      )
-        return undefined;
+      if (!match || !(isCallout(kind) || kind in renderers)) return undefined;
       return {
         type: "container",
         raw: match[0],
@@ -154,10 +159,9 @@ function containerExtension(
       const { kind, tokens } = token as ContainerToken;
       const label = this.parser.parseInline((token as ContainerToken).label);
       const parse = (inner: Token[]) => this.parser.parse(inner);
-      return (
-        renderers[kind]?.(label, tokens, parse) ??
-        callout(kind, label, parse(tokens))
-      );
+      return isCallout(kind)
+        ? callout(kind, label || escapeHtml(text[kind]), parse(tokens))
+        : (renderers[kind]?.(label, tokens, parse) ?? "");
     },
   };
 }
@@ -223,9 +227,10 @@ export async function renderPage(
   markdown: string,
   context: RenderContext,
 ): Promise<RenderedPage> {
+  const { text: words = english.text } = context;
   const ids = new WeakMap<Tokens.Heading, string>();
   const highlighted = new WeakMap<Tokens.Code, string>();
-  const alerts = new WeakMap<Tokens.Blockquote, string>();
+  const alerts = new WeakMap<Tokens.Blockquote, CalloutKind>();
   const headings: Heading[] = [];
   const islands: string[] = [];
   const files: string[] = [];
@@ -248,7 +253,7 @@ export async function renderPage(
     const html = highlighted.get(token);
     if (html === undefined)
       throw new Error("folio: a code block was not highlighted");
-    return `<figure class="code"><figcaption><span>${escapeHtml(codeLabel(token.lang))}</span><button class="copy" type="button">Copy</button></figcaption>${html}</figure>`;
+    return `<figure class="code"><figcaption><span>${escapeHtml(codeLabel(token.lang))}</span><button class="copy" type="button">${escapeHtml(words.copy)}</button></figcaption>${html}</figure>`;
   }
 
   /** Radio tabs: `input:checked + label + figure` shows a block with no script. */
@@ -283,11 +288,14 @@ export async function renderPage(
         html: parse(item.tokens),
       };
     });
-    return layerStack(`layers-${++groups}`, label, stack);
+    const id = `layers-${++groups}`;
+    return layerStack(id, label, escapeHtml(words.layers), stack);
   };
 
   const marked: Marked = new Marked({
-    extensions: [containerExtension({ "code-group": codeGroup, layers })],
+    extensions: [
+      containerExtension({ "code-group": codeGroup, layers }, words),
+    ],
     renderer: {
       code(token: Tokens.Code) {
         return `${codeFigure(token)}\n`;
@@ -296,7 +304,7 @@ export async function renderPage(
         const kind = alerts.get(token);
         const inner = this.parser.parse(token.tokens);
         if (!kind) return `<blockquote>\n${inner}</blockquote>\n`;
-        return callout(kind, "", inner);
+        return callout(kind, escapeHtml(words[kind]), inner);
       },
       html({ text }: Tokens.HTML | Tokens.Tag) {
         const island = islandComment.exec(text.trim())?.[1];
@@ -417,7 +425,7 @@ export async function renderPage(
         ...(rest.trim() ? marked.lexer(rest) : []),
         ...quote.tokens.slice(1),
       ];
-      alerts.set(quote, (alert[1] ?? "").toLowerCase());
+      alerts.set(quote, (alert[1] ?? "").toLowerCase() as CalloutKind);
     }
     if (token.type === "code") fences.push(token as Tokens.Code);
   });

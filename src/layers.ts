@@ -77,7 +77,12 @@ function plate(parts: number): string {
  * A stack of plates, the first on top. Each layer is a radio, its label with
  * the plate, and its text, so selecting one needs no script.
  */
-export function layerStack(id: string, title: string, layers: Layer[]): string {
+export function layerStack(
+  id: string,
+  title: string,
+  fallbackName: string,
+  layers: Layer[],
+): string {
   const items = layers.map(({ name, parts, html }, index) => {
     const input = `${id}-${index}`;
     const order = `style="--row:${index + 1}"`;
@@ -86,6 +91,8 @@ export function layerStack(id: string, title: string, layers: Layer[]): string {
   const caption = title
     ? `<p class="layers-title" id="${id}">${title}</p>`
     : "";
-  const name = title ? `aria-labelledby="${id}"` : `aria-label="Layers"`;
+  const name = title
+    ? `aria-labelledby="${id}"`
+    : `aria-label="${fallbackName}"`;
   return `<div class="layers" role="radiogroup" ${name} style="--layers:${layers.length}">${caption}${items.join("")}</div>\n`;
 }
