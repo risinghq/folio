@@ -175,6 +175,26 @@ describe("the built site in a browser", () => {
     await expect.poll(() => menu.isVisible()).toBe(false);
   });
 
+  it("shows a layer's text when its plate is clicked or reached by arrow key", async () => {
+    await page.goto(`${url}docs/guide/writing`);
+    const shown = () =>
+      page
+        .locator(".layer")
+        .evaluateAll((layers) =>
+          layers
+            .filter((layer) => getComputedStyle(layer).visibility === "visible")
+            .map((layer) => layer.textContent!.trim().split(".")[0]),
+        );
+    await expect(shown()).resolves.toEqual(["App"]);
+    // The plate above covers the back of this one, so click its front.
+    const plate = page.locator(".layers svg").nth(1);
+    const { width, height } = (await plate.boundingBox())!;
+    await plate.click({ position: { x: width / 2, y: height * 0.9 } });
+    await expect(shown()).resolves.toEqual(["Store"]);
+    await page.keyboard.press("ArrowUp");
+    await expect(shown()).resolves.toEqual(["App"]);
+  });
+
   it("switches code tabs and copies a diff without its removed lines", async () => {
     await page
       .context()

@@ -165,8 +165,9 @@ A GitHub alert becomes a callout titled with its kind: `NOTE`, `TIP`,
 A container does the same with `::: note`, `info`, `tip`, `important`,
 `warning`, `caution` or `danger`. Text after the kind replaces the title and may
 hold inline markdown. `::: details` folds its body under the title, and
-`::: code-group` shows code blocks as tabs (see [Code blocks](#code-blocks)). A
-container with any other kind stays as text.
+`::: code-group` shows code blocks as tabs (see [Code blocks](#code-blocks)),
+and `::: layers` draws a list as a stack (see [Layers](#layers)). A container
+with any other kind stays as text.
 
 ```md
 ::: tip Keep it short
@@ -175,6 +176,37 @@ One idea per page.
 ```
 
 A quote without a marker stays a quote.
+
+## Layers
+
+`::: layers` draws a list as a stack of plates, the first item on top. Selecting
+a plate shows its text. The text after `layers` is the caption.
+
+```md
+::: layers A request
+
+- **Router.** Matches the URL to a handler.
+  - Routes
+  - Middleware
+- **Handler.** Runs your code.
+- **Database.** Answers the query.
+
+:::
+```
+
+::: layers A request
+
+- **Router.** Matches the URL to a handler.
+  - Routes
+  - Middleware
+- **Handler.** Runs your code.
+- **Database.** Answers the query.
+
+:::
+
+Each item starts with the layer's name in bold. A list inside an item puts one
+block on the plate for each of its items. The list stays a list on GitHub and in
+the page's Markdown copy, and the figure works without JavaScript.
 
 ## Tables
 
