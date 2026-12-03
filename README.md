@@ -1,21 +1,29 @@
+<a href="https://rising.sh"><picture><source media="(prefers-color-scheme: dark)" srcset="https://rising.sh/brand/rising-sh-dark.svg"><img alt="rising.sh" src="https://rising.sh/brand/rising-sh-light.svg" height="28"></picture></a>
+
 # folio
 
-folio builds a documentation site from a repository's `docs/` folder. Each
-manual page becomes static HTML, and a page can mount a Solid island for a live
-demo. Its own manual is built with it:
-[opensource.rising.sh/folio](https://opensource.rising.sh/folio/).
+[![npm](https://img.shields.io/npm/v/@risinghq/folio)](https://www.npmjs.com/package/@risinghq/folio)
+[![ci](https://github.com/risinghq/folio/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/risinghq/folio/actions/workflows/ci.yml)
 
-![A folio page: the sidebar lists the manual, the article sits in the middle and the table of contents on the right.](docs/images/screenshot.png)
+A documentation site from your repository's `docs/` folder, built with Vite and
+Solid. [Read the manual](https://opensource.rising.sh/folio/), which is a folio
+site.
+
+- **Static pages.** Each markdown page is HTML, and a page change is prerendered
+  on hover.
+- **Live demos.** A page mounts a Solid component where it needs one, and loads
+  its code as the reader nears it.
+- **Search.** It runs in the browser and loads nothing until the reader reaches
+  for it.
+- **Code.** Every Shiki language, diffs, highlighted lines and tabs.
+- **Agents.** Each page is also served as Markdown, with an `llms.txt`.
+- **Your theme.** One accent colour, a font name and a logo set the pages, the
+  icons and the social cards.
 
 ## Install
 
 ```sh
 bun add -d @risinghq/folio
-```
-
-## Example
-
-```sh
 bunx folio init     # docs/README.md, docs/index.md and the docs:* scripts
 bun run docs:dev    # serve the site while editing
 ```
@@ -28,19 +36,9 @@ bun run docs:dev    # serve the site while editing
 
 The title, version and GitHub link come from `package.json`.
 
-## Features
-
-- One static HTML page per manual page, numbered in the index's order.
-- A home page from `docs/index.md`, and images served from the docs folder.
-- Solid islands placed with `<!-- island NAME -->`, mounted as they near the
-  viewport.
-- Shiki-highlighted code blocks with a copy button.
-- A table of contents from each page's `##` and `###` headings.
-- Links between `.md` pages become routes; other `.md` links open on GitHub.
-- Light and dark themes; the choice persists across pages.
-- A Vite plugin, `folio()`, for a project with its own Vite config.
+A project with its own Vite config adds the `folio()` plugin instead.
 
 ## Links
 
-- [Manual](https://opensource.rising.sh/folio/docs/getting-started)
+- [Getting started](https://opensource.rising.sh/folio/docs/getting-started)
 - [Development and releases](docs/development.md)
