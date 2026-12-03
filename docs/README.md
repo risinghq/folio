@@ -10,4 +10,3 @@
 - [Build and host](build-and-host.md)
 - [Pages for agents](agents.md)
 - [Architecture](architecture.md)
-- [Development](development.md)

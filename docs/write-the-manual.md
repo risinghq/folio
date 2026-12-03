@@ -58,9 +58,8 @@ match opens at its heading. A match in a heading ranks above a match in the
 text. A word matches from its start and through a small typo. The search reads
 the text a reader sees, code included.
 
-The build writes the index to `assets/search-<hash>.json`. The browser loads it,
-and the search code, when the reader first points at or focuses the button or
-presses a shortcut.
+The search loads when the reader first reaches for it, so a page costs nothing
+extra until then.
 
 ## The home page
 
@@ -97,6 +96,14 @@ only the images a page shows, and fails when one is missing. Each `<img>`
 carries the file's width and height, so the page does not move when it loads. An
 image with an `http` or `https` address stays as written.
 
+## Public files
+
+The site serves each file in `docs/public/` as it is, from its root:
+`docs/public/demo.html` opens at `/demo`. A file there replaces the one folio
+writes under the same name, such as `favicon.svg`, `robots.txt`, `llms.txt` or
+`_headers`. A project with its own Vite config uses Vite's `public/` folder
+instead.
+
 ## Links
 
 A link to another page, `[Islands](islands.md)`, becomes that page's route and
@@ -107,18 +114,18 @@ that starts with `/` resolves from the docs folder and may leave out `.md`:
 `../src/index.ts` or a page the index does not list, opens it on GitHub when the
 `repository` option is set. An image in the docs folder is served with the site.
 
-Any other path is a path of the site, such as `/demo` for `public/demo.html`.
-The build fails when nothing is served there, and names the page and the link.
+Any other path is a path of the site, such as `/demo` for a
+[public file](#public-files). The build fails when nothing is served there, and
+names the page and the link.
 
 The same rules apply to `href`, `src`, `srcset` and `poster` in raw HTML. A
 markdown link to an `http` or `https` address gets `rel="noreferrer"`.
 
 ## Code blocks
 
-Shiki highlights a fenced block in any language it knows. The build loads a
-grammar only when a page uses it. A language Shiki does not know renders as
-plain text. Each block shows its language and a Copy button. A label in brackets
-after the language replaces it, to name a file:
+Shiki highlights a fenced block in any language it knows. A language Shiki does
+not know renders as plain text. Each block shows its language and a Copy button.
+A label in brackets after the language replaces it, to name a file:
 
 ````md
 ```ts [vite.config.ts]

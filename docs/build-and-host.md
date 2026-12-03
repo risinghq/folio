@@ -37,8 +37,8 @@ changes colour with `prefers-color-scheme` follows the reader's system setting,
 not the site's light and dark switch. The ICO, the PNG and the cards draw the
 logo with its styles outside any media query.
 
-A Vite project with its own `public/favicon.svg`, `favicon.ico` or
-`apple-touch-icon.png` keeps that file instead.
+To replace any of these files, add your own to the
+[public folder](write-the-manual.md#public-files).
 
 Each page is written twice, as `docs/<slug>.html` and `docs/<slug>/index.html`,
 so `docs/<slug>` opens on a host that maps either form. Every other path should
@@ -132,15 +132,13 @@ On Cloudflare Workers, serve the folder as static assets with
 `sitemap.xml` lists the home page and every manual page by full address.
 `robots.txt` points crawlers at it. Crawlers read `robots.txt` only at the root
 of a domain, so a site under a `--base` path gets none. `404.html` asks search
-engines not to index it. A Vite project with its own `public/sitemap.xml` or
-`public/robots.txt` keeps that file instead.
+engines not to index it.
 
 ## Page changes
 
 Cloudflare and Netlify read `_headers`, which tells browsers to keep the hashed
-files in `assets/` for a year. A Vite project with its own `public/_headers`
-keeps that file instead. The Vercel output sets the same header. GitHub Pages
-sets its own and offers no way to change it.
+files in `assets/` for a year. The Vercel output sets the same header. GitHub
+Pages sets its own and offers no way to change it.
 
 Each page prerenders a link when the reader hovers over it, so the next page
 appears as soon as they click. Browsers without speculation rules prefetch the

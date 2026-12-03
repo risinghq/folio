@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { build } from "vite";
+import { build, createServer } from "vite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { folio } from "../src/index.ts";
@@ -66,6 +66,24 @@ describe("a link", () => {
   it("reaches a file of the public folder", async () => {
     const { html } = await buildWith("[Demo](/demo)");
     expect(html).toContain('href="/base/demo"');
+
+    const server = await createServer({
+      root,
+      base: "/base/",
+      configFile: false,
+      logLevel: "silent",
+      publicDir: join(dir, "public"),
+      server: { port: 0 },
+      plugins: [folio({ docs: relative(root, dir) })],
+    });
+    try {
+      await server.listen();
+      const { origin } = new URL(server.resolvedUrls?.local[0] ?? "");
+      const response = await fetch(`${origin}/base/demo`);
+      expect(await response.text()).toContain("<p>Demo</p>");
+    } finally {
+      await server.close();
+    }
   });
 
   it("opens an unlisted page on the repository's host", async () => {

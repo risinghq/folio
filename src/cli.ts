@@ -5,7 +5,7 @@ import { parseArgs } from "node:util";
 
 import { build, createServer, preview, type InlineConfig } from "vite";
 
-import { folio, readPackage } from "./plugin.ts";
+import { folio, readPackage, siteOptions } from "./plugin.ts";
 
 /** Where `folio build` writes the site; kept apart from a package's own `dist`. */
 const outDir = ".folio";
@@ -28,7 +28,8 @@ function viteConfig(root: string, url?: string, base?: string): InlineConfig {
     root,
     base: base ?? path,
     configFile: false,
-    publicDir: false,
+    // The package's own `public` may belong to its app.
+    publicDir: join(siteOptions({}, root).docs, "public"),
     plugins: [folio({ url })],
     build: { outDir, emptyOutDir: true },
   };
@@ -111,7 +112,7 @@ async function main(argv: string[]): Promise<void> {
   });
   const [command] = positionals;
   const root = process.cwd();
-  const config = viteConfig(root, values.url, values.base);
+  const config = () => viteConfig(root, values.url, values.base);
   const server = {
     port: values.port === undefined ? undefined : Number(values.port),
     host: values.host,
@@ -125,18 +126,18 @@ async function main(argv: string[]): Promise<void> {
     case "init":
       return init(root);
     case "dev": {
-      const dev = await createServer({ ...config, server });
+      const dev = await createServer({ ...config(), server });
       await dev.listen();
       dev.printUrls();
       dev.bindCLIShortcuts({ print: true });
       return;
     }
     case "build":
-      await build(config);
+      await build(config());
       console.log(`\nWrote the site to ${outDir}/`);
       return;
     case "preview": {
-      const served = await preview({ ...config, preview: server });
+      const served = await preview({ ...config(), preview: server });
       served.printUrls();
       served.bindCLIShortcuts({ print: true });
       return;

@@ -221,6 +221,17 @@ function plain(text: string): string {
     .trim();
 }
 
+/** A page's `#` heading, or the title its frontmatter gives. */
+export function pageTitle(markdown: string): string {
+  const { fields, body } = splitFrontmatter(markdown);
+  const heading = new Marked()
+    .lexer(body)
+    .find((token) => token.type === "heading" && token.depth === 1);
+  return heading
+    ? plain((heading as Tokens.Heading).text)
+    : (fields.title ?? "");
+}
+
 /** A code block's label: its `[file]`, or else its language. */
 function codeLabel(info: string | undefined): string {
   return /\[([^\]]+)\]/.exec(info ?? "")?.[1] ?? fenceLanguage(info);

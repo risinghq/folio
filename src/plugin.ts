@@ -112,6 +112,12 @@ export function matchRoute(path: string, base: string): Route | null {
   return null;
 }
 
+/** The files a static host tries for a path with no extension. */
+const pagesAt = (path: string) => [
+  `${path}.html`,
+  posix.join(path, "index.html"),
+];
+
 const mediaTypes: Record<string, string> = {
   png: "image/png",
   jpg: "image/jpeg",
@@ -353,6 +359,15 @@ export function folio(input: FolioOptions = {}): Plugin {
   const own = (file: string) =>
     Boolean(config.publicDir && existsSync(join(config.publicDir, file)));
 
+  /** The address of the public HTML file that a static host serves at `url`. */
+  function publicPage(url: string): string | undefined {
+    const path = url.split(/[?#]/)[0] ?? "";
+    if (!path.startsWith(config.base) || extname(path)) return undefined;
+    const rest = decodeURIComponent(path.slice(config.base.length));
+    const file = pagesAt(rest.replace(/\/$/, "")).find(own);
+    return file && `${config.base}${encodeURI(file)}`;
+  }
+
   // A git ref's manual does not change, so a server reads the older versions once.
   let versions: Promise<Edition[]> | undefined;
 
@@ -396,7 +411,10 @@ export function folio(input: FolioOptions = {}): Plugin {
     if (wanted) {
       const file = editions
         .flatMap((edition) => agentFiles(edition.sites[0], edition.options))
-        .find((agent) => `${config.base}${agent.path}` === wanted);
+        .find(
+          (agent) =>
+            `${config.base}${agent.path}` === wanted && !own(agent.path),
+        );
       if (file) {
         const type = file.path.endsWith(".md")
           ? markdownType
@@ -458,7 +476,7 @@ export function folio(input: FolioOptions = {}): Plugin {
     configureServer(server) {
       const docs = join(config.root, options.docs);
       server.watcher.add(docs);
-      server.watcher.on("change", (file) => {
+      server.watcher.on("all", (_, file) => {
         if (file.startsWith(docs)) server.ws.send({ type: "full-reload" });
       });
       server.middlewares.use(async (req, res, next) => {
@@ -469,7 +487,10 @@ export function folio(input: FolioOptions = {}): Plugin {
         } catch (error) {
           return next(error);
         }
-        if (!response) return next();
+        if (!response) {
+          req.url = publicPage(req.url) ?? req.url;
+          return next();
+        }
         res.statusCode = response.status;
         res.setHeader("Content-Type", response.type);
         res.setHeader("Vary", "Accept");
@@ -584,9 +605,7 @@ export function folio(input: FolioOptions = {}): Plugin {
       };
       slugsOf(editions).forEach(emitPage);
       const serves = (path: string) =>
-        [path, `${path}.html`, posix.join(path, "index.html")].some(
-          (file) => emitted.has(file) || own(file),
-        );
+        [path, ...pagesAt(path)].some((file) => emitted.has(file) || own(file));
       const dead = sourcePages.flatMap(([file, page]) =>
         page.siteLinks
           .filter(({ path }) => !serves(unescape(path)))
