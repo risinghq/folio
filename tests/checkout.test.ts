@@ -142,9 +142,10 @@ describe("commitDates", () => {
   });
 
   it("dates nothing in a shallow clone", () => {
-    const clone = join(dir, "clone");
-    git("clone", "-q", "--depth", "1", `file://${dir}`, clone);
-    expect(commitDates(join(clone, "docs")).size).toBe(0);
+    // Git reads this file to know where a shallow clone's history ends.
+    const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: dir });
+    write(".git/shallow", head.toString());
+    expect(commitDates(join(dir, "docs")).size).toBe(0);
   });
 });
 
