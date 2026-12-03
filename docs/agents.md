@@ -38,9 +38,6 @@ Each HTML page names its Markdown in a
 page, Copy page puts the page's Markdown on the clipboard, and the menu beside
 it opens the Markdown.
 
-A Vite project with its own `public/llms.txt`, or any other of these files,
-keeps that file instead.
-
 ## Markdown from the page's own address
 
 An agent that sends `Accept: text/markdown` gets the Markdown from the page's

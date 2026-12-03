@@ -96,6 +96,14 @@ only the images a page shows, and fails when one is missing. Each `<img>`
 carries the file's width and height, so the page does not move when it loads. An
 image with an `http` or `https` address stays as written.
 
+## Public files
+
+The site serves each file in `docs/public/` as it is, from its root:
+`docs/public/demo.html` opens at `/demo`. A file there replaces the one folio
+writes under the same name, such as `favicon.svg`, `robots.txt`, `llms.txt` or
+`_headers`. A project with its own Vite config uses Vite's `public/` folder
+instead.
+
 ## Links
 
 A link to another page, `[Islands](islands.md)`, becomes that page's route and
@@ -106,8 +114,9 @@ that starts with `/` resolves from the docs folder and may leave out `.md`:
 `../src/index.ts` or a page the index does not list, opens it on GitHub when the
 `repository` option is set. An image in the docs folder is served with the site.
 
-Any other path is a path of the site, such as `/demo` for `public/demo.html`.
-The build fails when nothing is served there, and names the page and the link.
+Any other path is a path of the site, such as `/demo` for a
+[public file](#public-files). The build fails when nothing is served there, and
+names the page and the link.
 
 The same rules apply to `href`, `src`, `srcset` and `poster` in raw HTML. A
 markdown link to an `http` or `https` address gets `rel="noreferrer"`.

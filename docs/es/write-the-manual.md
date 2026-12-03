@@ -100,6 +100,14 @@ las imágenes que muestra alguna página, y la generación falla si falta una. C
 cuando carga. Una imagen con dirección `http` o `https` queda como la
 escribiste.
 
+## Archivos públicos
+
+El sitio publica cada archivo de `docs/public/` tal como es, desde su raíz:
+`docs/public/demo.html` se abre en `/demo`. Un archivo de esa carpeta reemplaza
+al que folio escribe con el mismo nombre, como `favicon.svg`, `robots.txt`,
+`llms.txt` o `_headers`. Un proyecto con su propia configuración de Vite usa la
+carpeta `public/` de Vite.
+
 ## Enlaces
 
 Un enlace a otra página, `[Islas](islands.md)`, pasa a ser la dirección de esa
@@ -110,9 +118,9 @@ manual y puede omitir `.md`: `/create-thing#options`. Un enlace a cualquier otro
 archivo del repositorio, como `../src/index.ts` o una página que no está en el
 índice, lo abre en GitHub si la opción `repository` tiene valor.
 
-Cualquier otra ruta es una dirección del sitio, como `/demo` para
-`public/demo.html`. La generación falla si ahí no hay nada, e indica la página y
-el enlace.
+Cualquier otra ruta es una dirección del sitio, como `/demo` para un
+[archivo público](#archivos-públicos). La generación falla si ahí no hay nada, e
+indica la página y el enlace.
 
 Las mismas reglas valen para `href`, `src`, `srcset` y `poster` en HTML. Un
 enlace de markdown a una dirección `http` o `https` lleva `rel="noreferrer"`.

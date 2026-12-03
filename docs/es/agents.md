@@ -37,9 +37,6 @@ Cada página HTML indica dónde está su Markdown en una etiqueta
 `<link rel="alternate" type="text/markdown">`. Al inicio de cada página del
 manual, Copiar página copia su Markdown, y el menú que está al lado lo abre.
 
-Si un proyecto de Vite tiene su propio `public/llms.txt`, o cualquier otro de
-estos archivos, se usa el suyo.
-
 ## Markdown en la misma dirección
 
 Un agente que envía `Accept: text/markdown` recibe el Markdown en la dirección

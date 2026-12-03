@@ -39,8 +39,8 @@ sistema del lector, no el botón de claro y oscuro del sitio. El ICO, el PNG y
 las tarjetas dibujan el logo con los estilos que están fuera de toda media
 query.
 
-Si un proyecto de Vite tiene su propio `public/favicon.svg`, `favicon.ico` o
-`apple-touch-icon.png`, se usa ese archivo.
+Para reemplazar cualquiera de estos archivos, pon el tuyo en la
+[carpeta pública](write-the-manual.md#archivos-públicos).
 
 Cada página se escribe dos veces, como `docs/<slug>.html` y como
 `docs/<slug>/index.html`, para que `docs/<slug>` abra en cualquier servidor. Las
@@ -138,16 +138,13 @@ En Cloudflare Workers, sirve la carpeta como archivos estáticos con
 `sitemap.xml` lista la página de inicio y todas las páginas del manual con su
 dirección completa. `robots.txt` indica a los buscadores dónde está. Los
 buscadores solo leen `robots.txt` en la raíz de un dominio, así que un sitio con
-`--base` no lo incluye. `404.html` pide a los buscadores que no la guarden. Si
-un proyecto de Vite tiene su propio `public/sitemap.xml` o `public/robots.txt`,
-se usa ese archivo.
+`--base` no lo incluye. `404.html` pide a los buscadores que no la guarden.
 
 ## Cambio de página
 
 Cloudflare y Netlify leen `_headers`, que pide a los navegadores guardar durante
-un año los archivos de `assets/`. Si un proyecto de Vite tiene su propio
-`public/_headers`, se usa ese archivo. En Vercel se aplica la misma regla.
-GitHub Pages usa la suya y no permite cambiarla.
+un año los archivos de `assets/`. En Vercel se aplica la misma regla. GitHub
+Pages usa la suya y no permite cambiarla.
 
 Cuando el lector pasa el puntero sobre un enlace, el navegador prepara esa
 página, así que aparece en cuanto hace clic. Los navegadores que no pueden
