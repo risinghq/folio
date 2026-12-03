@@ -1,7 +1,8 @@
 # Pages for agents
 
 The build writes every page a second time as Markdown, for AI agents and other
-tools that read text:
+tools that read text. A manual in several [languages](languages.md) gives them
+the default one only:
 
 ```sh
 curl https://opensource.rising.sh/folio/docs/options.md

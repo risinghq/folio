@@ -14,7 +14,8 @@ repository. `docs/start.md` at `v1.9.0` is served at `/docs/1.x/start`. The
 manual in your working tree is the latest version and keeps its addresses.
 
 The version in the header becomes a menu that opens the same page in another
-version, or that version's home page when it lacks the page.
+version. When a version lacks the page, the menu says so, and the reader gets a
+page that links to the newest version that has it.
 
 ## Fix an old manual
 

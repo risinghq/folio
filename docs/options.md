@@ -30,7 +30,7 @@ A project with its own Vite config passes the same object to the plugin,
 | `docs`        | `"docs"`                  | The manual's folder, relative to the Vite root.                                           |
 | `branch`      | the default branch        | The branch Edit this page opens.                                                          |
 | `docsPath`    | the docs folder's path    | The docs folder's path inside the repository.                                             |
-| `languages`   | `["en"]`                  | The languages the manual is written in. See [Languages](languages.md).                    |
+| `languages`   | `["en"]`                  | The manual's languages, the default first. See [Languages](languages.md).                 |
 | `text`        | `{}`                      | The interface's words by language. See [Languages](languages.md#the-interface).           |
 | `versions`    | `{}`                      | Older versions of the manual and their git tags. See [Versions](versions.md).             |
 | `islands`     | —                         | A module mapping island names to loaders.                                                 |

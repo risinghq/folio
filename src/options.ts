@@ -28,8 +28,9 @@ export interface FolioOptions {
   docs?: string;
   /**
    * The languages the manual is written in, as BCP 47 tags such as `en` and
-   * `pt-BR`. The first is the docs folder itself. Each other one is a folder
-   * inside it, named by its lowercase tag, with its own `README.md`.
+   * `pt-BR`. The first is the default. One is written in the docs folder itself.
+   * Each other one is a folder inside it, named by its lowercase tag, with its
+   * own `README.md`.
    */
   languages?: [string, ...string[]];
   /**

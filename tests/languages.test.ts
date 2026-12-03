@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -61,7 +61,7 @@ describe("a manual in three languages", () => {
     expect(open("docs/start.html").documentElement.lang).toBe("en");
   });
 
-  it("switches to the same page, or to the home of a language without it", () => {
+  it("switches to the same page, translated or not", () => {
     expect(links(open("docs/start.html"), "#languages a")).toEqual([
       ["English", "/boxes/docs/start"],
       ["Español", "/boxes/docs/es/start"],
@@ -69,8 +69,8 @@ describe("a manual in three languages", () => {
     ]);
     expect(links(open("docs/settings.html"), "#languages a")).toEqual([
       ["English", "/boxes/docs/settings"],
-      ["Español", "/boxes/docs/es"],
-      ["العربية", "/boxes/docs/ar"],
+      ["Español", "/boxes/docs/es/settings"],
+      ["العربية", "/boxes/docs/ar/settings"],
     ]);
   });
 
@@ -85,17 +85,23 @@ describe("a manual in three languages", () => {
     ]);
   });
 
-  it("links an untranslated page to the default language, in text and sidebar", () => {
-    const page = open("docs/es/start.html");
-    expect(links(page, ".prose p a")).toEqual([
-      ["los ajustes", "/boxes/docs/settings"],
+  it("shows an untranslated page in the language it has, inside the reader's", () => {
+    const start = open("docs/es/start.html");
+    expect(links(start, ".prose p a")).toEqual([
+      ["los ajustes", "/boxes/docs/es/settings"],
     ]);
-    expect(links(page, ".sidebar [lang=en] a")).toEqual([
-      ["Settings", "/boxes/docs/settings"],
+    expect(links(start, ".sidebar [lang=en] a")).toEqual([
+      ["Settings", "/boxes/docs/es/settings"],
     ]);
-    expect(links(open("docs/es/guide/writing.html"), ".prose p a")).toEqual([
-      ["inicio", "/boxes/docs/es/start"],
-    ]);
+    const page = open("docs/es/settings.html");
+    expect(page.documentElement.lang).toBe("es");
+    expect(page.querySelector(".notice")?.textContent).toContain(
+      "Esta página todavía no está traducida.",
+    );
+    const article = page.querySelector("article");
+    expect(article?.lang).toBe("en");
+    expect(article?.textContent).toContain("Every setting has a default.");
+    expect(read("sitemap.xml")).not.toContain("/docs/es/settings");
   });
 
   it("searches its own language, with or without the accents", () => {
@@ -105,12 +111,25 @@ describe("a manual in three languages", () => {
     expect(search("docs/start.html", "configuracion")).toEqual([]);
   });
 
-  it("gives agents an index of each language", () => {
-    expect(read("docs/es/llms.txt")).toContain(
-      "(https://example.com/boxes/docs/es/start.md)",
+  it("gives agents the default language only", () => {
+    expect(read("llms.txt")).toContain(
+      "(https://example.com/boxes/docs/start.md)",
     );
-    expect(read("llms.txt")).not.toContain("/docs/es/start.md");
+    expect(read("llms.txt")).not.toContain("/docs/es/");
+    expect(existsSync(join(out, "docs/es/llms.txt"))).toBe(false);
+    expect(existsSync(join(out, "docs/es/start.md"))).toBe(false);
   });
+});
+
+it("makes the first language the default and keeps each page's address", async () => {
+  await buildManual(["es", "en", "ar"]);
+  expect(open("index.html").documentElement.lang).toBe("es");
+  expect(open("docs.html").documentElement.lang).toBe("en");
+  expect(open("docs/start.html").documentElement.lang).toBe("en");
+  expect(open("docs/es/start.html").documentElement.lang).toBe("es");
+  expect(read("llms.txt")).toContain(
+    "(https://example.com/boxes/docs/es/start.md)",
+  );
 });
 
 it("a manual in one language has no switcher", async () => {

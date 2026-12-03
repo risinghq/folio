@@ -24,6 +24,7 @@ beforeAll(async () => {
   await build({
     root,
     base: "/site/",
+    configFile: false,
     logLevel: "silent",
     build: { outDir, emptyOutDir: true },
     plugins: [

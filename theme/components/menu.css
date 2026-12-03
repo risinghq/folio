@@ -54,6 +54,12 @@
   padding: 7px 10px;
   border-radius: var(--r-sm);
 }
+.menu small {
+  margin-inline-start: auto;
+  font-size: 12px;
+  color: var(--faint);
+  white-space: nowrap;
+}
 .menu a:hover {
   color: var(--text);
   background: var(--raised);

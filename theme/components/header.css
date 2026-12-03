@@ -54,7 +54,7 @@ button.version svg {
   height: 12px;
 }
 
-.old-version {
+.notice {
   margin: 0;
   padding: 10px var(--gutter);
   font-size: 14px;
@@ -62,7 +62,7 @@ button.version svg {
   background: var(--surface);
   border-bottom: 1px solid var(--line-subtle);
 }
-.old-version a {
+.notice a {
   color: var(--text);
   text-decoration: underline;
   text-underline-offset: 3px;

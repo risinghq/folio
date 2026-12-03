@@ -26,10 +26,41 @@ export function readVercel(env = process.env): Detected {
   };
 }
 
-/** The routes of Vercel's Build Output API for the pages at `slugs`. */
-export function vercelRoutes(base: string, assetsDir: string, slugs: string[]) {
-  const names = slugs.map((slug) => slug.replaceAll(".", "\\."));
-  const page = `^${base}docs/(${names.join("|")})/?$`;
+/** Patterns that match `paths`, each short enough for Vercel's limit of 4096 characters. */
+function patterns(base: string, paths: string[]): string[] {
+  const lists: string[][] = [];
+  let length = Infinity;
+  for (const path of paths) {
+    const name = path.replaceAll(".", "\\.");
+    length += name.length + 1;
+    if (length > 3500) {
+      lists.push([]);
+      length = name.length;
+    }
+    lists.at(-1)?.push(name);
+  }
+  return lists.map((names) => `^${base}(${names.join("|")})/?$`);
+}
+
+/** The routes of Vercel's Build Output API for a site of these built files. */
+export function vercelRoutes(base: string, assetsDir: string, files: string[]) {
+  const built = new Set(files);
+  // Each page is built as both `docs/x.html` and `docs/x/index.html`.
+  const paths = files
+    .filter((file) => file.endsWith("/index.html"))
+    .map((file) => file.slice(0, -"/index.html".length))
+    .filter((path) => built.has(`${path}.html`));
+  const pages = patterns(base, paths);
+  const forAgents = patterns(
+    base,
+    paths.filter((path) => built.has(`${path}.md`)),
+  );
+  const home = built.has("index.md") ? [`^${base}$`] : [];
+  const vary = [...forAgents, ...home].map((src) => ({
+    src,
+    headers: { vary: "Accept" },
+    continue: true,
+  }));
   // A route cannot weigh `q` values as prefersMarkdown does. Agents that want
   // Markdown name it first.
   const has = [
@@ -41,11 +72,10 @@ export function vercelRoutes(base: string, assetsDir: string, slugs: string[]) {
       headers: { "cache-control": immutable },
       continue: true,
     },
-    { src: page, headers: { vary: "Accept" }, continue: true },
-    { src: `^${base}$`, headers: { vary: "Accept" }, continue: true },
-    { src: page, has, dest: `${base}docs/$1.md` },
-    { src: `^${base}$`, has, dest: `${base}index.md` },
-    { src: page, dest: `${base}docs/$1.html` },
+    ...vary,
+    ...forAgents.map((src) => ({ src, has, dest: `${base}$1.md` })),
+    ...home.map((src) => ({ src, has, dest: `${base}index.md` })),
+    ...pages.map((src) => ({ src, dest: `${base}$1.html` })),
     { handle: "filesystem" },
     {
       src: "^/.*$",

@@ -5,7 +5,7 @@ import { unescape } from "node:querystring";
 
 import { imageSize } from "image-size";
 
-import type { Alternate, Untranslated } from "./layout.ts";
+import type { Alternate } from "./layout.ts";
 import type { LinkContext } from "./links.ts";
 import { readManual, type PageEntry } from "./manual.ts";
 import { renderPage, type RenderedPage } from "./markdown.ts";
@@ -13,14 +13,24 @@ import { repositoryFileUrl, type ResolvedOptions } from "./options.ts";
 import { routesFor, type Routes } from "./routes.ts";
 import { languageOf, type Language } from "./text.ts";
 
+/** A page this language lacks, shown in the language that has it. */
+export interface Borrowed extends PageEntry {
+  language: Language;
+  /** The slug of the page in its own language. */
+  origin: string;
+  page: RenderedPage;
+}
+
 /** The manual in one language. */
 export interface Site {
   language: Language;
-  /** The language's folder in the docs folder, such as `es/`; `""` for the default. */
+  /** The language's folder in the docs folder, such as `es/`, or `""`. */
   folder: string;
   routes: Routes;
   pages: PageEntry[];
   rendered: Map<string, RenderedPage>;
+  /** The untranslated pages, by the slug each would have in this language. */
+  borrowed: Map<string, Borrowed>;
   /** Each manual page's markdown, by slug. */
   sources: Map<string, string>;
   /** The folder's `index.md`: the home page, when it exists. */
@@ -43,28 +53,15 @@ export function alternatesOf(
   slug?: string,
 ): Alternate[] {
   const name = slug?.slice(site.folder.length);
-  return sites.map(({ language, folder, routes, rendered }) => {
-    if (name === undefined)
-      return { language, url: routes.home, translated: true };
-    const own = `${folder}${name}`;
-    return rendered.has(own)
-      ? { language, url: routes.page(own), translated: true }
-      : { language, url: routes.home, translated: false };
-  });
-}
-
-/** The pages the default language has and `site` lacks. */
-export function untranslatedIn(
-  [main]: [Site, ...Site[]],
-  site: Site,
-): Untranslated {
-  const pages =
-    site === main
-      ? []
-      : main.pages.filter(
-          ({ slug }) => !site.rendered.has(`${site.folder}${slug}`),
-        );
-  return { language: main.language, pages };
+  return sites.map(({ language, folder, routes, rendered }) =>
+    name === undefined
+      ? { language, url: routes.home, translated: true }
+      : {
+          language,
+          url: routes.page(`${folder}${name}`),
+          translated: rendered.has(`${folder}${name}`),
+        },
+  );
 }
 
 async function readOptional(path: string): Promise<string | undefined> {
@@ -91,6 +88,35 @@ function readImageSize(
   return { width, height };
 }
 
+const folderOf = (code: string) => `${code.toLowerCase()}/`;
+
+export function hasFolder(dir: string, code: string): boolean {
+  return existsSync(join(dir, folderOf(code), "README.md"));
+}
+
+/** The language written in the docs folder itself: the one with no folder there. */
+export function rootLanguage(
+  dir: string,
+  { languages, docs }: Pick<ResolvedOptions, "languages" | "docs">,
+): string {
+  const [first, ...others] = languages;
+  if (others.length === 0) return first;
+  const [root, ...extra] = languages.filter((code) => !hasFolder(dir, code));
+  if (root === undefined)
+    throw new Error(
+      `folio: ${docs}/README.md has no language. Every one of ${languages.join(", ")} has a folder, so move one of them into ${docs}`,
+    );
+  if (extra.length > 0) {
+    const missing = [root, ...extra].map((code) =>
+      join(docs, folderOf(code), "README.md"),
+    );
+    throw new Error(
+      `folio: ${docs} holds one language and each other one needs a folder, but none of these exists: ${missing.join(", ")}`,
+    );
+  }
+  return root;
+}
+
 /** The pages a language's index lists, with slugs from the docs folder. */
 async function readIndex(
   dir: string,
@@ -102,7 +128,7 @@ async function readIndex(
   return pages.map((page) => ({ ...page, slug: `${folder}${page.slug}` }));
 }
 
-/** A default language page whose address a language or a version takes. */
+/** A page of the docs folder itself whose address a language or a version takes. */
 function checkFolders(pages: PageEntry[], folders: string[], docs: string) {
   for (const { slug } of pages) {
     const folder = folders.find((name) => name && `${slug}/`.startsWith(name));
@@ -111,6 +137,51 @@ function checkFolders(pages: PageEntry[], folders: string[], docs: string) {
         `${join(docs, "README.md")}: ${slug}.md is in ${folder}, the folder of a language or a version`,
       );
   }
+}
+
+/** A language of a docs folder, before its pages are rendered. */
+interface Manual {
+  language: Language;
+  folder: string;
+  pages: PageEntry[];
+  sources: Map<string, string>;
+}
+
+async function readLanguage(
+  dir: string,
+  options: ResolvedOptions,
+  code: string,
+  folder: string,
+): Promise<Manual> {
+  const pages = await readIndex(dir, folder, options.docs);
+  const sources = await Promise.all(
+    pages.map(
+      async ({ slug }) =>
+        [slug, await readFile(join(dir, `${slug}.md`), "utf8")] as const,
+    ),
+  );
+  return {
+    language: languageOf(code, options.text),
+    folder,
+    pages,
+    sources: new Map(sources),
+  };
+}
+
+type Missing = Omit<Borrowed, "page"> & { from: Manual };
+
+/** The pages `manual` lacks, each from the first language that has it. */
+function missingFrom(manual: Manual, manuals: Manual[]): Missing[] {
+  const found = new Map<string, Missing>();
+  for (const from of manuals) {
+    for (const entry of from.pages) {
+      const slug = `${manual.folder}${entry.slug.slice(from.folder.length)}`;
+      if (manual.sources.has(slug) || found.has(slug)) continue;
+      const { language } = from;
+      found.set(slug, { ...entry, slug, language, origin: entry.slug, from });
+    }
+  }
+  return [...found.values()];
 }
 
 /** A docs folder to read. */
@@ -131,17 +202,35 @@ export async function loadSites(
   options: ResolvedOptions,
   base: string,
 ): Promise<[Site, ...Site[]]> {
-  const folders = options.languages.map((code, i) =>
-    i === 0 ? "" : `${code.toLowerCase()}/`,
-  );
-  const indexes = await Promise.all(
-    folders.map((folder) => readIndex(dir, folder, options.docs)),
-  );
+  const root = rootLanguage(dir, options);
+  const read = (code: string) =>
+    readLanguage(dir, options, code, code === root ? "" : folderOf(code));
+  const [first, ...others] = options.languages;
+  const [main, ...rest] = await Promise.all([read(first), ...others.map(read)]);
+  const manuals = [main, ...rest];
+  const folders = manuals.map(({ folder }) => folder);
   const versions = Object.keys(options.versions).map((name) => `${name}/`);
-  checkFolders(indexes[0] ?? [], [...folders, ...versions], options.docs);
+  checkFolders(
+    manuals.find(({ folder }) => !folder)?.pages ?? [],
+    [...folders, ...versions],
+    options.docs,
+  );
+  const missing = new Map(
+    manuals.map((manual) => [manual, missingFrom(manual, manuals)]),
+  );
+  const routesIn = (folder: string) =>
+    routesFor(base, options.url, {
+      folder,
+      version,
+      main: folder === main.folder,
+    });
   const shared = {
-    pages: indexes.flat(),
-    folders: folders.filter(Boolean),
+    pages: [
+      ...manuals.flatMap(({ pages }) => pages),
+      ...[...missing.values()].flat(),
+    ],
+    folders,
+    homeUrl: (folder: string) => routesIn(folder).home,
     // An older version has only its docs folder on disk, so a link out of it is trusted.
     hasFile: (file: string) =>
       (version && file.startsWith("../")) ||
@@ -149,11 +238,9 @@ export async function loadSites(
     sourceUrl: (file: string) => repositoryFileUrl(options, "blob", file),
   };
 
-  const load = async (code: string, i: number): Promise<Site> => {
-    const folder = folders[i] ?? "";
-    const pages = indexes[i] ?? [];
-    const language = languageOf(code, options.text);
-    const routes = routesFor(base, options.url, folder, version);
+  const load = async (manual: Manual): Promise<Site> => {
+    const { language, folder, pages, sources } = manual;
+    const routes = routesIn(folder);
     const links: LinkContext = {
       ...shared,
       folder,
@@ -166,20 +253,25 @@ export async function loadSites(
       text: language.text,
       imageSize: (file: string) => readImageSize(dir, file, options.docs),
     };
-    const sources = new Map(
-      await Promise.all(
-        pages.map(
-          async ({ slug }) =>
-            [slug, await readFile(join(dir, `${slug}.md`), "utf8")] as const,
-        ),
-      ),
-    );
     const rendered = new Map(
       await Promise.all(
         [...sources].map(
           async ([slug, source]) =>
             [slug, await renderPage(source, { ...context, slug })] as const,
         ),
+      ),
+    );
+    const borrowed = new Map(
+      await Promise.all(
+        (missing.get(manual) ?? []).map(async ({ from, ...entry }) => {
+          const page = await renderPage(from.sources.get(entry.origin) ?? "", {
+            ...context,
+            folders: [from.folder, ...folders],
+            text: from.language.text,
+            slug: entry.slug,
+          });
+          return [entry.slug, { ...entry, page }] as const;
+        }),
       ),
     );
     const homeSource = await readOptional(join(dir, folder, "index.md"));
@@ -191,16 +283,21 @@ export async function loadSites(
             slug: posix.join(folder, "index"),
             actions: true,
           });
-    const shown = [...rendered.values(), ...(home ? [home] : [])];
+    const shown = [
+      ...rendered.values(),
+      ...[...borrowed.values()].map(({ page }) => page),
+      ...(home ? [home] : []),
+    ];
     // The description option is written in the default language.
     const summaries = [options.description, home?.summary];
-    if (folder) summaries.reverse();
+    if (manual !== main) summaries.reverse();
     return {
       language,
       folder,
       routes,
       pages,
       rendered,
+      borrowed,
       sources,
       home,
       homeSource,
@@ -211,9 +308,5 @@ export async function loadSites(
     };
   };
 
-  const [first, ...rest] = options.languages;
-  return Promise.all([
-    load(first, 0),
-    ...rest.map((code, i) => load(code, i + 1)),
-  ]);
+  return Promise.all([load(main), ...rest.map(load)]);
 }
