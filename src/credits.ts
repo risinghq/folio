@@ -1,6 +1,6 @@
 import { githubAddress, type Person } from "./checkout.ts";
-import { escapeHtml } from "./markdown.ts";
 import type { Author, ResolvedOptions } from "./options.ts";
+import { escapeHtml } from "./strings.ts";
 import type { Language } from "./text.ts";
 
 /** A person a page credits. */

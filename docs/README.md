@@ -2,6 +2,7 @@
 
 - [Getting started](getting-started.md)
 - [Write the manual](write-the-manual.md)
+- [Format a page](format-a-page.md)
 - [Languages](languages.md)
 - [Versions](versions.md)
 - [Islands](islands.md)

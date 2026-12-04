@@ -7,8 +7,8 @@ import {
   type NavItem,
   type Section,
 } from "./manual.ts";
-import { escapeHtml } from "./markdown.ts";
 import type { Borrowed } from "./site.ts";
+import { escapeHtml } from "./strings.ts";
 import { english, type Language, type Text } from "./text.ts";
 
 /** The section a page belongs to: the one that lists it, else its folder's. */

@@ -9,6 +9,10 @@
 @import "./components/doc.css";
 @import "./components/prose.css";
 @import "./components/code-block.css";
+@import "./components/tabs.css";
+@import "./components/steps.css";
+@import "./components/cards.css";
+@import "./components/footnotes.css";
 @import "./components/layers.css";
 @import "./components/toc.css";
 @import "./components/pager.css";

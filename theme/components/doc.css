@@ -1,12 +1,16 @@
 /*
  * A manual page: the sidebar, the content column and the rail. Text keeps to
- * the measure. An island takes the rest of the column too.
+ * the measure. An island takes the rest of the column too. A wide page has no
+ * rail, and its tables, code and cards take the column as well.
  */
 
 .doc-layout {
   --measure: 668px;
   display: grid;
   grid-template-columns: 280px minmax(0, 1fr) 240px;
+}
+.doc-wide {
+  grid-template-columns: 280px minmax(0, 1fr);
 }
 
 .doc {
@@ -20,6 +24,9 @@
 }
 .doc > .prose > .island {
   max-width: 1080px;
+}
+.doc-wide > .doc > .prose > :is(.island, .table, .code, .code-group, .cards) {
+  max-width: 1200px;
 }
 .doc-head {
   display: flex;

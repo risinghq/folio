@@ -1,12 +1,13 @@
-import {
-  Marked,
-  type Token,
-  type TokenizerAndRendererExtension,
-  type Tokens,
-} from "marked";
+import { Marked, type Tokens } from "marked";
 
-import { fenceLanguage, highlightFence } from "./code.ts";
-import { layerStack } from "./layers.ts";
+import { codeLabel, highlightFence } from "./code.ts";
+import {
+  callout,
+  containers,
+  expandPackages,
+  type CalloutKind,
+} from "./containers.ts";
+import { footnotes } from "./footnotes.ts";
 import {
   resolveAsset,
   resolveLink,
@@ -14,7 +15,16 @@ import {
   type LinkContext,
   type LinkTarget,
 } from "./links.ts";
+import { escapeHtml, plain, slugify } from "./strings.ts";
 import { english, type Text } from "./text.ts";
+
+/**
+ * A page's shape other than the manual's: `home` has no sidebar, and `wide`
+ * gives the column of contents to the page.
+ */
+const layouts = ["home", "wide"] as const;
+
+export type Layout = (typeof layouts)[number];
 
 export interface Heading {
   id: string;
@@ -39,6 +49,7 @@ export interface RenderedPage {
   siteLinks: { href: string; path: string }[];
   /** Who the frontmatter says wrote the page. */
   authors: string[];
+  layout?: Layout;
 }
 
 export interface RenderContext extends LinkContext {
@@ -96,85 +107,13 @@ function listOf(value = ""): string[] {
     .filter(Boolean);
 }
 
-/** The callouts a `::: kind` container or a GitHub `> [!KIND]` alert makes. */
-const calloutKinds = [
-  "note",
-  "info",
-  "tip",
-  "important",
-  "warning",
-  "caution",
-  "danger",
-  "details",
-] as const;
-
-type CalloutKind = (typeof calloutKinds)[number];
-
-const isCallout = (kind: string): kind is CalloutKind =>
-  (calloutKinds as readonly string[]).includes(kind);
-
-/** A callout of `kind`. `title` is HTML. */
-function callout(kind: CalloutKind, title: string, inner: string): string {
-  if (kind === "details")
-    return `<details class="callout" data-kind="details"><summary>${title}</summary>${inner}</details>\n`;
-  return `<div class="callout" data-kind="${kind}" role="note"><p class="callout-title">${title}</p>${inner}</div>\n`;
-}
-
-interface ContainerToken extends Tokens.Generic {
-  kind: string;
-  label: Token[];
-  tokens: Token[];
-}
-
-/** Renders a container from its label's HTML and its tokens. */
-type ContainerRenderer = (
-  label: string,
-  tokens: Token[],
-  parse: (tokens: Token[]) => string,
-) => string;
-
-/**
- * A VitePress container: `::: kind label`, its markdown, then `:::`. A
- * container holding another opens and closes with a longer run of colons.
- * A kind that is no callout has its renderer in `renderers`.
- */
-function containerExtension(
-  renderers: Record<string, ContainerRenderer>,
-  text: Text,
-): TokenizerAndRendererExtension {
-  return {
-    name: "container",
-    level: "block",
-    // marked passes `src` without its first character, so `^` would match
-    // the colons after an opening backtick, as in `::: tip`.
-    start: (src) => {
-      const index = /\n:{3,}/.exec(src)?.index;
-      return index === undefined ? undefined : index + 1;
-    },
-    tokenizer(src) {
-      const match =
-        /^(:{3,})[ \t]*([a-z-]+)[ \t]*(.*)\n((?:[\s\S]*?\n)?)\1[ \t]*(?:\n+|$)/.exec(
-          src,
-        );
-      const kind = match?.[2] ?? "";
-      if (!match || !(isCallout(kind) || kind in renderers)) return undefined;
-      return {
-        type: "container",
-        raw: match[0],
-        kind,
-        label: this.lexer.inlineTokens((match[3] ?? "").trim()),
-        tokens: this.lexer.blockTokens(match[4] ?? ""),
-      };
-    },
-    renderer(token) {
-      const { kind, tokens } = token as ContainerToken;
-      const label = this.parser.parseInline((token as ContainerToken).label);
-      const parse = (inner: Token[]) => this.parser.parse(inner);
-      return isCallout(kind)
-        ? callout(kind, label || escapeHtml(text[kind]), parse(tokens))
-        : (renderers[kind]?.(label, tokens, parse) ?? "");
-    },
-  };
+function layoutOf(name: string | undefined): Layout | undefined {
+  const layout = layouts.find((each) => each === name);
+  if (name && !layout)
+    throw new Error(
+      `folio: no layout is named "${name}". Use ${layouts.join(" or ")}`,
+    );
+  return layout;
 }
 
 const alertMarker = /^\[!(note|tip|important|warning|caution)\][ \t]*(?:\n|$)/i;
@@ -207,31 +146,6 @@ export function trailingIsland(html: string): {
   return { body: html.slice(0, match.index), island: match[1] };
 }
 
-export function escapeHtml(text: string): string {
-  return text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
-
-function slugify(text: string): string {
-  return text
-    .toLowerCase()
-    .replaceAll("`", "")
-    .replace(/[^\p{L}\p{N}\s-]/gu, "")
-    .trim()
-    .replace(/\s+/g, "-");
-}
-
-function plain(text: string): string {
-  return text
-    .replaceAll("`", "")
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
 /** A page's `#` heading, or the title its frontmatter gives. */
 export function pageTitle(markdown: string): string {
   const { fields, body } = splitFrontmatter(markdown);
@@ -241,11 +155,6 @@ export function pageTitle(markdown: string): string {
   return heading
     ? plain((heading as Tokens.Heading).text)
     : (fields.title ?? "");
-}
-
-/** A code block's label: its `[file]`, or else its language. */
-function codeLabel(info: string | undefined): string {
-  return /\[([^\]]+)\]/.exec(info ?? "")?.[1] ?? fenceLanguage(info);
 }
 
 /**
@@ -267,7 +176,9 @@ export async function renderPage(
   const siteLinks: RenderedPage["siteLinks"] = [];
   let title = "";
   let summary = "";
-  let groups = 0;
+  const { fields, body } = splitFrontmatter(markdown);
+  const layout = layoutOf(fields.layout);
+  const actions = context.actions || layout === "home";
 
   /** Notes what a link needs the site to serve. */
   function track(href: string, target: LinkTarget): LinkTarget {
@@ -286,46 +197,9 @@ export async function renderPage(
     return `<figure class="code"><figcaption><span>${escapeHtml(codeLabel(token.lang))}</span><button class="copy" type="button">${escapeHtml(words.copy)}</button></figcaption>${html}</figure>`;
   }
 
-  /** Radio tabs: `input:checked + label + figure` shows a block with no script. */
-  function codeGroup(_label: string, tokens: Token[]): string {
-    const name = `code-group-${++groups}`;
-    const tabs = tokens
-      .filter((token): token is Tokens.Code => token.type === "code")
-      .map((token, index) => {
-        const id = `${name}-${index}`;
-        return `<input type="radio" name="${name}" id="${id}"${index === 0 ? " checked" : ""}><label for="${id}">${escapeHtml(codeLabel(token.lang))}</label>${codeFigure(token)}`;
-      });
-    return `<div class="code-group">${tabs.join("")}</div>\n`;
-  }
-
-  /** Each item of the container's list is a layer, and its own list the parts. */
-  const layers: ContainerRenderer = (label, tokens, parse) => {
-    const items = tokens
-      .filter((token): token is Tokens.List => token.type === "list")
-      .flatMap((list) => list.items);
-    if (items.length === 0)
-      throw new Error("folio: `::: layers` holds no list of layers");
-    const stack = items.map((item) => {
-      const name = /^\*\*(.+?)[.:]?\*\*/.exec(item.text)?.[1];
-      if (!name)
-        throw new Error(
-          `folio: a layer starts with its name in bold: "${item.text.split("\n")[0]}"`,
-        );
-      const parts = item.tokens.find((token) => token.type === "list");
-      return {
-        name: escapeHtml(plain(name)),
-        parts: (parts as Tokens.List | undefined)?.items.length ?? 0,
-        html: parse(item.tokens),
-      };
-    });
-    const id = `layers-${++groups}`;
-    return layerStack(id, label, escapeHtml(words.layers), stack);
-  };
-
+  const notes = footnotes(words);
   const marked: Marked = new Marked({
-    extensions: [
-      containerExtension({ "code-group": codeGroup, layers }, words),
-    ],
+    extensions: [containers(words, codeFigure), ...notes.extensions],
     renderer: {
       code(token: Tokens.Code) {
         return `${codeFigure(token)}\n`;
@@ -383,7 +257,7 @@ export async function renderPage(
               token.type === "link" ||
               (token.type === "text" && token.raw.trim() === ""),
           );
-        if (!context.actions || !onlyLinks) return `<p>${inner}</p>\n`;
+        if (!actions || !onlyLinks) return `<p>${inner}</p>\n`;
         const buttons = links
           .map((token, index) =>
             this.parser
@@ -402,24 +276,23 @@ export async function renderPage(
           return `<${tag}${align}>${this.parser.parseInline(entry.tokens)}</${tag}>`;
         };
         const head = token.header.map((entry) => cell(entry, "th")).join("");
-        const body = token.rows
+        const rows = token.rows
           .map(
             (row) =>
               `<tr>${row.map((entry) => cell(entry, "td")).join("")}</tr>`,
           )
           .join("");
-        return `<div class="table"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>\n`;
+        return `<div class="table"><table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>\n`;
       },
       heading(token: Tokens.Heading) {
         if (token.depth === 1) return "";
-        const id = ids.get(token) ?? slugify(token.text);
+        const id = ids.get(token) ?? slugify(plain(token.text));
         const inner = this.parser.parseInline(token.tokens);
         return `<h${token.depth} id="${id}"><a class="anchor" href="#${id}">${inner}</a></h${token.depth}>\n`;
       },
     },
   });
 
-  const { fields, body } = splitFrontmatter(markdown);
   const tokens = marked.lexer(body);
   const used = new Map<string, number>();
   for (const token of tokens) {
@@ -431,7 +304,7 @@ export async function renderPage(
       title ||= plain(heading.text);
       continue;
     }
-    const base = slugify(heading.text);
+    const base = slugify(plain(heading.text));
     const count = used.get(base) ?? 0;
     used.set(base, count + 1);
     const id = count === 0 ? base : `${base}-${count}`;
@@ -457,6 +330,8 @@ export async function renderPage(
       ];
       alerts.set(quote, (alert[1] ?? "").toLowerCase() as CalloutKind);
     }
+    // marked then walks the blocks this makes.
+    if (token.type === "code") expandPackages(token as Tokens.Code);
     if (token.type === "code") fences.push(token as Tokens.Code);
   });
   await Promise.all(
@@ -465,7 +340,8 @@ export async function renderPage(
     }),
   );
 
-  const html = marked.parser(tokens);
+  const main = marked.parser(tokens);
+  const html = main + notes.list((note) => marked.parser(note));
   return {
     title: title || fields.title || "",
     summary: fields.description ?? summary,
@@ -475,5 +351,6 @@ export async function renderPage(
     files,
     siteLinks,
     authors: listOf(fields.authors),
+    ...(layout && { layout }),
   };
 }

@@ -157,10 +157,4 @@
   :scope details.callout[open] summary {
     margin-bottom: 10px;
   }
-  :scope .code-group {
-    margin: 0 0 24px;
-  }
-  :scope .code-group > .code {
-    margin-bottom: 8px;
-  }
 }

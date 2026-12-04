@@ -176,6 +176,56 @@ function setupScrollSpy(): void {
   update();
 }
 
+const tabsKey = "folio-tabs";
+
+/** The tabs the reader chose, the latest first. */
+function chosenTabs(): string[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(tabsKey) ?? "[]");
+    return Array.isArray(saved) ? saved.map(String) : [];
+  } catch {
+    // Storage is off or holds something else; every group opens on its first tab.
+    return [];
+  }
+}
+
+/** Opens the same tab in every group that has it, on this page and the next. */
+function setupTabs(): void {
+  const nameOf = (tab: HTMLInputElement) => tab.labels?.[0]?.textContent ?? "";
+  const groups = [...document.querySelectorAll(".code-group, .tabs")]
+    .filter((group) => !group.closest(".island"))
+    .map((group) => [
+      ...group.querySelectorAll<HTMLInputElement>(":scope > input"),
+    ]);
+  const chosen = chosenTabs();
+  for (const tabs of groups) {
+    const names = tabs.map(nameOf);
+    const latest = chosen.find((name) => names.includes(name));
+    const tab = tabs[names.indexOf(latest ?? "")];
+    if (tab) tab.checked = true;
+  }
+  document.addEventListener("change", ({ target }) => {
+    const tab = target as HTMLInputElement;
+    if (!groups.some((tabs) => tabs.includes(tab))) return;
+    const name = nameOf(tab);
+    const group = tab.parentElement;
+    const top = group?.getBoundingClientRect().top ?? 0;
+    for (const tabs of groups) {
+      const same = tabs.find((other) => nameOf(other) === name);
+      if (same) same.checked = true;
+    }
+    // A group above may have changed height; keep the reader's tab in place.
+    const moved = (group?.getBoundingClientRect().top ?? 0) - top;
+    if (moved) scrollBy({ top: moved, behavior: "instant" });
+    const recent = [name, ...chosenTabs().filter((other) => other !== name)];
+    try {
+      localStorage.setItem(tabsKey, JSON.stringify(recent.slice(0, 10)));
+    } catch {
+      // Storage is off in private modes; the choice lasts this page.
+    }
+  });
+}
+
 function typing(target: EventTarget | null): boolean {
   return (
     target instanceof HTMLElement &&
@@ -255,6 +305,7 @@ export function start(islands: Islands): void {
   setupCopy();
   setupTheme();
   setupMenu();
+  setupTabs();
   setupPrefetch();
   setupSearch();
   setupScrollSpy();

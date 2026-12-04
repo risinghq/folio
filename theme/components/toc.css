@@ -1,4 +1,4 @@
-/* "On this page": the rail on wide screens, a disclosure above the title on narrow ones. */
+/* "On this page": the rail beside the page, or a disclosure above the title where there is none. */
 
 .rail {
   position: sticky;
@@ -49,7 +49,48 @@
 }
 
 .toc-inline {
+  margin: 0 0 24px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  font-size: 15px;
+}
+.toc-inline summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  cursor: pointer;
+  list-style: none;
+}
+.toc-inline summary::-webkit-details-marker {
   display: none;
+}
+.toc-inline summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin-top: -4px;
+  border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.toc-inline[open] summary::after {
+  margin-top: 4px;
+  transform: rotate(-135deg);
+}
+.toc-inline ul {
+  list-style: none;
+  margin: 0;
+  padding: 0 16px 12px;
+}
+.toc-inline a {
+  display: block;
+  padding: 6px 0;
+  color: var(--muted);
+}
+.toc-inline li[data-depth="3"] a {
+  padding-inline-start: 12px;
 }
 
 @media (max-width: 1180px) {
@@ -57,51 +98,8 @@
     display: none;
   }
 }
-
-@media (max-width: 820px) {
-  .toc-inline {
-    display: block;
-    margin: 0 0 24px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--r-lg);
-    font-size: 15px;
-  }
-  .toc-inline summary {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 12px 16px;
-    cursor: pointer;
-    list-style: none;
-  }
-  .toc-inline summary::-webkit-details-marker {
+@media (min-width: 1181px) {
+  .doc-layout:not(.doc-wide) .toc-inline {
     display: none;
-  }
-  .toc-inline summary::after {
-    content: "";
-    width: 7px;
-    height: 7px;
-    margin-top: -4px;
-    border: solid var(--muted);
-    border-width: 0 1.5px 1.5px 0;
-    transform: rotate(45deg);
-  }
-  .toc-inline[open] summary::after {
-    margin-top: 4px;
-    transform: rotate(-135deg);
-  }
-  .toc-inline ul {
-    list-style: none;
-    margin: 0;
-    padding: 0 16px 12px;
-  }
-  .toc-inline a {
-    display: block;
-    padding: 6px 0;
-    color: var(--muted);
-  }
-  .toc-inline li[data-depth="3"] a {
-    padding-inline-start: 12px;
   }
 }

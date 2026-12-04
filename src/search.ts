@@ -20,10 +20,13 @@ const entities: Record<string, string> = {
 const blockTag =
   /<\/?(p|li|ul|ol|div|pre|h[1-6]|table|tr|td|th|blockquote|figure|details|summary|dl|dt|dd|br|hr)\b[^>]*>/g;
 
-/** Rendered HTML as the words a reader sees: no tags, buttons or captions. */
+/** Rendered HTML as the words a reader sees: no tags, buttons, captions or note numbers. */
 function visibleText(html: string): string {
   return html
-    .replace(/<(button|figcaption|label|script|style)\b[\s\S]*?<\/\1>/g, " ")
+    .replace(
+      /<(button|figcaption|label|script|style|sup)\b[\s\S]*?<\/\1>/g,
+      " ",
+    )
     .replace(blockTag, " ")
     .replace(/<[^>]+>/g, "")
     .replace(/&(amp|lt|gt|quot|#39);/g, (_, name: string) => entities[name]!)

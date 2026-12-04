@@ -1,0 +1,38 @@
+/* `::: steps`: a numbered list as a path, each number on a line to the next. */
+
+@scope (.prose) to (.island) {
+  :scope .steps > ol {
+    list-style: none;
+    padding: 0;
+  }
+  :scope .steps > ol > li {
+    position: relative;
+    margin: 0;
+    padding-block-end: 24px;
+    padding-inline-start: 44px;
+  }
+  .steps > ol > li::before {
+    content: counter(list-item);
+    position: absolute;
+    inset-inline-start: 0;
+    top: 0;
+    width: 28px;
+    font: 500 13px/28px var(--mono);
+    text-align: center;
+    color: var(--text);
+    background: var(--raised);
+    border-radius: 50%;
+    outline: 1px solid var(--line);
+    outline-offset: -1px;
+  }
+  .steps > ol > li:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    inset-block: 34px 6px;
+    inset-inline-start: 13.5px;
+    border-inline-start: 1px solid var(--line);
+  }
+  .steps > ol > li > :last-child {
+    margin-bottom: 0;
+  }
+}

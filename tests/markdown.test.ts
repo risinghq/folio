@@ -175,13 +175,106 @@ describe("code blocks", () => {
     expect(html).not.toContain(":::");
   });
 
-  it("refuses layers it cannot name", async () => {
-    const layers = (body: string) =>
-      renderPage(`# T\n\n::: layers\n\n${body}\n\n:::`, context);
-    await expect(layers("No list.")).rejects.toThrow("no list of layers");
-    await expect(layers("- **App.** Yours.\n- Plain")).rejects.toThrow(
-      'name in bold: "Plain"',
+  it.each([
+    ["layers", "No list.", "`::: layers` holds no list"],
+    ["layers", "- **App.** Yours.\n- Plain", 'name in bold: "Plain"'],
+    ["tabs", "- Plain", 'name in bold: "Plain"'],
+    ["cards", "- Plain", 'starts with a link: "Plain"'],
+    ["steps", "- Plain", "holds no numbered list"],
+  ])("refuses %s made of %j", async (kind, body, message) => {
+    const source = `# T\n\n::: ${kind}\n\n${body}\n\n:::`;
+    await expect(renderPage(source, context)).rejects.toThrow(message);
+  });
+
+  it("makes tabs and cards from lists, with the markdown each item holds", async () => {
+    const { html } = await renderPage(
+      [
+        "# T",
+        "",
+        ":::: tabs",
+        "",
+        "- **App:** Open it.",
+        "- **API**",
+        "",
+        "  ::: tip",
+        "  Send a `POST`.",
+        "  :::",
+        "",
+        "::::",
+        "",
+        "::: cards",
+        "",
+        "- [Start](getting-started.md): The **first** page.",
+        "",
+        ":::",
+      ].join("\n"),
+      context,
     );
+    expect(html).toContain(
+      '>App</label><div class="tab"><p>Open it.</p>\n</div>',
+    );
+    expect(html).toMatch(/>API<\/label><div class="tab"><div class="callout"/);
+    expect(html).toContain(
+      '<li><a href="/base/docs/getting-started">Start</a><p>The <strong>first</strong> page.</p>\n</li>',
+    );
+  });
+
+  it("translates npm commands for each package manager", async () => {
+    const commands = async (code: string) => {
+      const { html } = await renderPage(
+        `# T\n\n\`\`\`sh packages\n${code}\n\`\`\``,
+        context,
+      );
+      return [...html.matchAll(/<code[^>]*>(.*?)<\/code>/gs)].map((match) =>
+        (match[1] ?? "").replace(/<[^>]+>/g, ""),
+      );
+    };
+    await expect(commands("npm install -D vite\nnpm run dev")).resolves.toEqual(
+      [
+        "npm install -D vite\nnpm run dev",
+        "pnpm add -D vite\npnpm run dev",
+        "yarn add -D vite\nyarn run dev",
+        "bun add -d vite\nbun run dev",
+      ],
+    );
+    await expect(commands("npm create vite@latest -- --yes")).resolves.toEqual([
+      "npm create vite@latest -- --yes",
+      "pnpm create vite@latest --yes",
+      "yarn create vite@latest --yes",
+      "bun create vite@latest --yes",
+    ]);
+    await expect(commands("npm publish")).rejects.toThrow(
+      'cannot translate "npm publish"',
+    );
+  });
+
+  it("numbers footnotes in the order the page cites them", async () => {
+    const { html } = await renderPage(
+      "# T\n\n[^a]: First written.\n[^b]: First cited.\n[^c]: Never cited.\n\nOne.[^b] Two.[^a] Again.[^b] Not a note: [^d].",
+      context,
+    );
+    const marks = [...html.matchAll(/<sup>.*?(\d)<\/a><\/sup>/g)];
+    expect(marks.map((mark) => mark[1])).toEqual(["1", "2", "1"]);
+    expect(html).toContain("[^d]");
+    expect(html).toMatch(/id="fn-1"><p>First cited\..*id="fn-2"><p>First wri/s);
+    expect(html).not.toContain("Never cited");
+  });
+
+  it("reads a page's layout and refuses an unknown one", async () => {
+    const withLayout = (layout: string) =>
+      renderPage(
+        `---\nlayout: ${layout}\n---\n\n# T\n\n[Start](getting-started.md)`,
+        context,
+      );
+    await expect(withLayout("wide")).resolves.toMatchObject({
+      layout: "wide",
+      html: expect.not.stringContaining('class="actions"'),
+    });
+    await expect(withLayout("home")).resolves.toMatchObject({
+      layout: "home",
+      html: expect.stringContaining('class="actions"'),
+    });
+    await expect(withLayout("splash")).rejects.toThrow("Use home or wide");
   });
 
   it("keeps a container shown inside a longer fence as code", async () => {
