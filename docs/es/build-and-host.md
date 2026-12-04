@@ -110,7 +110,7 @@ jobs:
 
 `configure-pages` conoce la dirección del sitio, así que el mismo workflow sirve
 para `owner.github.io/repo` y para un dominio propio. `fetch-depth: 0` descarga
-el historial, de donde sale la fecha de actualización de cada página.
+el historial, de donde salen la fecha y los autores de cada página.
 
 ## Vercel
 

@@ -17,27 +17,28 @@ Un proyecto con su propia configuración de Vite pasa el mismo objeto al plugin,
 `folio({ islands: "src/islands.ts" })`. Una opción del plugin reemplaza a la de
 `package.json`.
 
-| Opción        | Valor predeterminado       | Efecto                                                                                                                 |
-| ------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `title`       | `name`, sin su ámbito      | El nombre del proyecto, en el encabezado y al final del título de cada página.                                         |
-| `version`     | `version`                  | La versión que aparece junto al nombre.                                                                                |
-| `description` | `description`              | La descripción de la página de inicio para los buscadores.                                                             |
-| `logo`        | el cuadrado de acento      | Un archivo SVG, desde la raíz de Vite: la marca del encabezado, de las tarjetas y de la pestaña.                       |
-| `theme`       | el de folio                | El color de acento, las fuentes y la hoja de estilos. Consulta [Tema](theme.md).                                       |
-| `repository`  | `repository`, o `origin`   | La dirección del repositorio. Agrega el enlace a GitHub y Editar esta página.                                          |
-| `npm`         | `name`, si no es `private` | El paquete de npm que enlaza el encabezado. `false` no enlaza ninguno.                                                 |
-| `package`     | ninguno                    | La carpeta del paquete documentado, desde la raíz de Vite. Se explica más abajo.                                       |
-| `docs`        | `"docs"`                   | La carpeta del manual, desde la raíz de Vite.                                                                          |
-| `branch`      | la rama predeterminada     | La rama que abre Editar esta página.                                                                                   |
-| `docsPath`    | la ruta de la carpeta      | La ruta de la carpeta del manual dentro del repositorio.                                                               |
-| `languages`   | `["en"]`                   | Los idiomas del manual, con el predeterminado primero. Consulta [Idiomas](languages.md).                               |
-| `text`        | `{}`                       | Las palabras de la interfaz en cada idioma. Consulta [Idiomas](languages.md#la-interfaz).                              |
-| `versions`    | `{}`                       | Las versiones anteriores del manual y sus etiquetas de git. Consulta [Versiones](versions.md).                         |
-| `islands`     | ninguno                    | Un módulo que asocia cada isla con la función que la carga.                                                            |
-| `nav`         | `[]`                       | Más enlaces en el encabezado, después de "Manual". Pueden [traducirse](languages.md#la-interfaz).                      |
-| `footer`      | `""`                       | Una línea al pie, en HTML. Puede [traducirse](languages.md#la-interfaz).                                               |
-| `url`         | `homepage`                 | La dirección pública del sitio. Agrega el mapa del sitio, los enlaces canónicos, las tarjetas y los enlaces Preguntar. |
-| `ogImage`     | una tarjeta por página     | La imagen que comparten todas las páginas: una URL o una ruta del sitio. `false` no comparte ninguna.                  |
+| Opción        | Valor predeterminado       | Efecto                                                                                                                     |
+| ------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `title`       | `name`, sin su ámbito      | El nombre del proyecto, en el encabezado y al final del título de cada página.                                             |
+| `version`     | `version`                  | La versión que aparece junto al nombre.                                                                                    |
+| `description` | `description`              | La descripción de la página de inicio para los buscadores.                                                                 |
+| `logo`        | el cuadrado de acento      | Un archivo SVG, desde la raíz de Vite: la marca del encabezado, de las tarjetas y de la pestaña.                           |
+| `theme`       | el de folio                | El color de acento, las fuentes y la hoja de estilos. Consulta [Tema](theme.md).                                           |
+| `repository`  | `repository`, o `origin`   | La dirección del repositorio. Agrega el enlace a GitHub y Editar esta página.                                              |
+| `npm`         | `name`, si no es `private` | El paquete de npm que enlaza el encabezado. `false` no enlaza ninguno.                                                     |
+| `package`     | ninguno                    | La carpeta del paquete documentado, desde la raíz de Vite. Se explica más abajo.                                           |
+| `docs`        | `"docs"`                   | La carpeta del manual, desde la raíz de Vite.                                                                              |
+| `branch`      | la rama predeterminada     | La rama que abre Editar esta página.                                                                                       |
+| `docsPath`    | la ruta de la carpeta      | La ruta de la carpeta del manual dentro del repositorio.                                                                   |
+| `authors`     | `{}`                       | El nombre, el enlace y la foto de los autores. `false` no nombra a nadie. Consulta [Autores](write-the-manual.md#autores). |
+| `languages`   | `["en"]`                   | Los idiomas del manual, con el predeterminado primero. Consulta [Idiomas](languages.md).                                   |
+| `text`        | `{}`                       | Las palabras de la interfaz en cada idioma. Consulta [Idiomas](languages.md#la-interfaz).                                  |
+| `versions`    | `{}`                       | Las versiones anteriores del manual y sus etiquetas de git. Consulta [Versiones](versions.md).                             |
+| `islands`     | ninguno                    | Un módulo que asocia cada isla con la función que la carga.                                                                |
+| `nav`         | `[]`                       | Más enlaces en el encabezado, después de "Manual". Pueden [traducirse](languages.md#la-interfaz).                          |
+| `footer`      | `""`                       | Una línea al pie, en HTML. Puede [traducirse](languages.md#la-interfaz).                                                   |
+| `url`         | `homepage`                 | La dirección pública del sitio. Agrega el mapa del sitio, los enlaces canónicos, las tarjetas y los enlaces Preguntar.     |
+| `ogImage`     | una tarjeta por página     | La imagen que comparten todas las páginas: una URL o una ruta del sitio. `false` no comparte ninguna.                      |
 
 Los valores predeterminados con letra de código son campos del `package.json`
 más cercano a la raíz de Vite, hacia arriba. `repository` acepta `o/r`,

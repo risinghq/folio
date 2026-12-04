@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { commitDates, defaultBranch, readCheckout } from "../src/checkout.ts";
+import { defaultBranch, fileHistory, readCheckout } from "../src/checkout.ts";
 import { repositoryFileUrl, resolveOptions } from "../src/options.ts";
 import { siteOptions } from "../src/plugin.ts";
 
@@ -104,48 +104,94 @@ describe("readCheckout", () => {
   });
 });
 
-describe("commitDates", () => {
-  const commitOn = (date: string, ...files: string[]) => {
-    for (const file of files) write(file, `${date} ${file}`);
+describe("fileHistory", () => {
+  const ana = { name: "Ana", email: "ana@example.com" };
+  const ben = { name: "Ben", email: "ben@example.com" };
+  const commit = (date: string, author = ana, message = date) => {
     git("add", ".");
     execFileSync(
       "git",
-      ["-c", "commit.gpgsign=false", "commit", "-q", "-m", date],
+      ["-c", "commit.gpgsign=false", "commit", "-q", "-m", message],
       {
         cwd: dir,
         stdio: "ignore",
         env: {
           ...process.env,
-          GIT_AUTHOR_NAME: "a",
-          GIT_AUTHOR_EMAIL: "a@a",
-          GIT_COMMITTER_NAME: "a",
-          GIT_COMMITTER_EMAIL: "a@a",
+          GIT_AUTHOR_NAME: author.name,
+          GIT_AUTHOR_EMAIL: author.email,
+          GIT_COMMITTER_NAME: "c",
+          GIT_COMMITTER_EMAIL: "c@c",
           GIT_AUTHOR_DATE: `${date}T12:00:00Z`,
           GIT_COMMITTER_DATE: `${date}T12:00:00Z`,
         },
       },
     );
   };
+  const history = () => Object.fromEntries(fileHistory(join(dir, "docs")));
 
   beforeEach(() => {
     git("init", "-q");
-    commitOn("2026-01-02", "docs/a.md", "docs/guide/b.md", "src/x.ts");
-    commitOn("2026-03-04", "docs/a.md", "src/x.ts");
-    write("docs/new.md", "not committed");
+    write("docs/a.md", "one");
+    write("docs/guide/b.md", "one\ntwo\nthree");
+    write("src/x.ts", "");
+    commit("2026-01-02");
   });
 
   it("dates each committed docs file by the last commit that changed it", () => {
-    expect(Object.fromEntries(commitDates(join(dir, "docs")))).toEqual({
-      "a.md": "2026-03-04",
-      "guide/b.md": "2026-01-02",
+    write("docs/a.md", "two");
+    commit("2026-03-04");
+    write("docs/new.md", "not committed");
+    expect(history()).toEqual({
+      "a.md": { updated: "2026-03-04", people: [ana] },
+      "guide/b.md": { updated: "2026-01-02", people: [ana] },
     });
   });
 
-  it("dates nothing in a shallow clone", () => {
+  it("credits who committed most first, co-authors too, and no machine", () => {
+    write("docs/a.md", "two");
+    commit("2026-01-03", ben);
+    write("docs/a.md", "three");
+    commit(
+      "2026-01-04",
+      ben,
+      [
+        "Third\n",
+        "Co-authored-by: Cy <cy@example.com>",
+        "Co-authored-by: Tool <noreply@example.com>",
+      ].join("\n"),
+    );
+    write("docs/a.md", "four");
+    commit("2026-01-05", { name: "fix[bot]", email: "fix@example.com" });
+    expect(history()["a.md"]?.people.map(({ name }) => name)).toEqual([
+      "Ben",
+      "Ana",
+      "Cy",
+    ]);
+  });
+
+  it("credits a person once, by the address that names their GitHub account", () => {
+    const email = "7+ana@users.noreply.github.com";
+    write("docs/a.md", "two");
+    commit("2026-01-03", { name: "Ana Ruiz", email: ana.email });
+    write("docs/a.md", "three");
+    commit("2026-01-04", { name: "Ana Ruiz", email });
+    expect(history()["a.md"]?.people).toEqual([{ name: "Ana Ruiz", email }]);
+  });
+
+  it("keeps a moved file's history", () => {
+    git("mv", "docs/guide/b.md", "docs/b.md");
+    commit("2026-02-02", ben);
+    expect(history()["b.md"]).toEqual({
+      updated: "2026-01-02",
+      people: [ana],
+    });
+  });
+
+  it("knows nothing in a shallow clone", () => {
     // Git reads this file to know where a shallow clone's history ends.
     const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: dir });
     write(".git/shallow", head.toString());
-    expect(commitDates(join(dir, "docs")).size).toBe(0);
+    expect(history()).toEqual({});
   });
 });
 

@@ -12,6 +12,15 @@ export interface NavLink {
   href: string;
 }
 
+/** What a page shows for one of the people who wrote it. */
+export interface Author {
+  name?: string;
+  /** Where the name links. */
+  url?: string;
+  /** An image's address. */
+  avatar?: string;
+}
+
 export interface FolioOptions {
   /** The project name: the header brand and the suffix of every page title. */
   title?: string;
@@ -51,6 +60,12 @@ export interface FolioOptions {
   branch?: string;
   /** The docs folder's path inside the repository. */
   docsPath?: string;
+  /**
+   * What a page shows for the people who wrote it, by GitHub login or by the
+   * name they commit under: `{ ana: { name: "Ana Ruiz", url: "https://…" } }`.
+   * `false` credits nobody.
+   */
+  authors?: Record<string, Author> | false;
   /**
    * The folder, relative to the Vite root, of the package the site documents.
    * Its `package.json` supplies the title, version, description and npm link.
@@ -151,10 +166,10 @@ export interface Detected {
   docsPath?: string;
 }
 
-/** A docs file's page on the repository host: `blob` shows it, `edit` edits it. */
+/** A docs file on the repository host: to read, to edit, or its commits. */
 export function repositoryFileUrl(
   options: Pick<ResolvedOptions, "repository" | "branch" | "docsPath">,
-  view: "blob" | "edit",
+  view: "blob" | "edit" | "commits",
   file: string,
 ): string | undefined {
   if (!options.repository) return undefined;
@@ -189,6 +204,7 @@ export function resolveOptions(
     versions: {},
     branch: detected.branch ?? "master",
     docsPath: detected.docsPath ?? "docs",
+    authors: {},
     theme: {},
     nav: [],
     footer: "",

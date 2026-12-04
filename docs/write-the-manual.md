@@ -31,8 +31,8 @@ The page's first `#` heading is its title. The first paragraph after it becomes
 the page's meta description. The sidebar numbers the pages in index order.
 
 A page may open with YAML frontmatter. `title` stands in for a missing `#`
-heading and `description` for the first paragraph. Other keys are ignored, and
-none of it shows on the page.
+heading, `description` for the first paragraph, and `authors` for the
+[people git names](#authors). Other keys are ignored.
 
 ```md
 ---
@@ -45,10 +45,35 @@ Every `##` and `###` heading gets an anchor and an entry in the page's table of
 contents. On a wide screen the contents sit in a right rail; on a narrow one
 they fold into the top of the page.
 
-The page's footer dates it by the last commit that changed its file. A file with
-no commit yet, or a shallow clone, gets no date. With the site's
-[`url`](options.md), the menu beside Copy page also opens ChatGPT or Claude with
-a prompt to read the page's Markdown.
+With the site's [`url`](options.md), the menu beside Copy page also opens
+ChatGPT or Claude with a prompt to read the page's Markdown.
+
+## Authors
+
+Under its title, a page names the people who committed to its file and dates it
+by the last change. Whoever committed most comes first. Co-authors count, bots
+do not, and a moved file keeps its history. A shallow clone has no history, so
+its pages name nobody.
+
+A person who commits with their GitHub noreply address gets their picture and a
+link to their profile. [`authors`](options.md) adds them for anyone else, by
+GitHub login or by the name in git:
+
+```json
+"authors": {
+  "Ana": { "name": "Ana Ruiz", "url": "https://ana.example", "avatar": "https://ana.example/me.png" }
+}
+```
+
+When git does not tell who wrote a page, name them in its frontmatter:
+
+```md
+---
+authors: Ana, octocat
+---
+```
+
+`authors: false` in the options names nobody on any page.
 
 ## Search
 

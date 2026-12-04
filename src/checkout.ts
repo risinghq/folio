@@ -18,6 +18,7 @@ function git(cwd: string, ...args: string[]): string | undefined {
     return execFileSync("git", args, {
       cwd,
       encoding: "utf8",
+      maxBuffer: Infinity,
       stdio: ["ignore", "pipe", "ignore"],
     }).trim();
   } catch {
@@ -115,26 +116,103 @@ export function extractFolder(
   return target;
 }
 
+export interface Person {
+  name: string;
+  email: string;
+}
+
+/** What git knows about a file. */
+export interface FileHistory {
+  /** The date, `YYYY-MM-DD`, of the last commit that changed it. */
+  updated: string;
+  /** Who wrote it, the one with the most commits first. */
+  people: Person[];
+}
+
+/** The address GitHub gives an account. It holds the login, and often the id. */
+export const githubAddress =
+  /^(?:(\d+)\+)?([a-z\d-]+)@users\.noreply\.github\.com$/i;
+
+/** Bots, and the tools that add themselves as co-authors. */
+const isMachine = ({ name, email }: Person) =>
+  name.endsWith("[bot]") || /^no-?reply@/i.test(email);
+
 /**
- * The date of the last commit up to `ref` that changed each file under `dir`,
- * keyed by its path inside `dir`. A shallow clone has lost the commits that
- * would date most files, so it dates none rather than give every file its last
- * commit's date.
+ * Finds the one record of a person who commits under several names or
+ * addresses. It keeps the address that names their GitHub account.
  */
-export function commitDates(dir: string, ref = "HEAD"): Map<string, string> {
-  const dates = new Map<string, string>();
-  if (isShallow(dir)) return dates;
+function peopleIndex() {
+  const known = new Map<string, Person>();
+  return (person: Person): Person => {
+    const { name, email } = person;
+    const found = known.get(email) ?? known.get(name) ?? { ...person };
+    if (githubAddress.test(email)) found.email = email;
+    known.set(email, found).set(name, found);
+    return found;
+  };
+}
+
+/** The author and co-authors in a commit's line of `fileHistory`'s log. */
+function writers([name = "", email = "", ...trailers]: string[]): Person[] {
+  const others = trailers.flatMap((trailer) => {
+    const [, other, address] = /^(.+?)\s*<(.+)>$/.exec(trailer) ?? [];
+    return other && address ? [{ name: other, email: address }] : [];
+  });
+  return [{ name, email }, ...others].filter((person) => !isMachine(person));
+}
+
+/**
+ * The history up to `ref` of each file under `dir`, keyed by its path inside
+ * `dir`. A renamed file keeps its history. A shallow clone has lost most
+ * commits, so it gives none rather than credit every file to the last one.
+ */
+export function fileHistory(
+  dir: string,
+  ref = "HEAD",
+): Map<string, FileHistory> {
+  if (isShallow(dir)) return new Map();
+  const trailers = "%(trailers:key=Co-authored-by,valueonly,separator=%x1f)";
   const log = git(
     dir,
-    ...["-c", "core.quotePath=false", "log", "--format=@%cs"],
-    ...["--name-only", "--relative", ref, "--", "."],
+    ...["-c", "core.quotePath=false", "log", "--name-status", "--find-renames"],
+    ...[`--format=%x00%cs%x1f%aN%x1f%aE%x1f${trailers}`, "--relative"],
+    ...[ref, "--", "."],
   );
+  const identify = peopleIndex();
+  const files = new Map<
+    string,
+    { updated: string; commits: Map<Person, number> }
+  >();
+  const renamed = new Map<string, string>();
   let date = "";
+  let people: Person[] = [];
   for (const line of log?.split("\n") ?? []) {
-    if (line.startsWith("@")) date = line.slice(1);
-    else if (line && !dates.has(line)) dates.set(line, date);
+    if (line.startsWith("\0")) {
+      const [day = "", ...rest] = line.slice(1).split("\x1f");
+      date = day;
+      people = [...new Set(writers(rest).map(identify))];
+      continue;
+    }
+    const [status = "", from, to = from] = line.split("\t");
+    if (!from || !to) continue;
+    const path = renamed.get(to) ?? to;
+    if (from !== to) renamed.set(from, path);
+    if (status === "R100") continue;
+    const file = files.get(path) ?? { updated: date, commits: new Map() };
+    files.set(path, file);
+    for (const person of people) {
+      const count = file.commits.get(person) ?? 0;
+      // Commits come newest first, so the last entry is the first writer's.
+      file.commits.delete(person);
+      file.commits.set(person, count + 1);
+    }
   }
-  return dates;
+  return new Map(
+    [...files].map(([path, { updated, commits }]) => {
+      const ranked = [...commits].toReversed().toSorted((a, b) => b[1] - a[1]);
+      return [path, { updated, people: ranked.map(([person]) => person) }];
+    }),
+  );
 }
 
 /** What the git checkout that holds the docs folder says about it. */

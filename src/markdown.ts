@@ -37,6 +37,8 @@ export interface RenderedPage {
   files: string[];
   /** The links that work only if the site serves `path`, as the page writes them. */
   siteLinks: { href: string; path: string }[];
+  /** Who the frontmatter says wrote the page. */
+  authors: string[];
 }
 
 export interface RenderContext extends LinkContext {
@@ -83,6 +85,15 @@ export function splitFrontmatter(source: string): {
   }
   const body = source.slice(match[0].length).replace(/^(?:[ \t]*\r?\n)+/, "");
   return { fields, body };
+}
+
+/** A frontmatter list on one line, such as `a, b` or `[a, b]`. */
+function listOf(value = ""): string[] {
+  return value
+    .replace(/^\[(.*)\]$/, "$1")
+    .split(",")
+    .map((item) => unquote(item.trim()))
+    .filter(Boolean);
 }
 
 /** The callouts a `::: kind` container or a GitHub `> [!KIND]` alert makes. */
@@ -463,5 +474,6 @@ export async function renderPage(
     islands,
     files,
     siteLinks,
+    authors: listOf(fields.authors),
   };
 }

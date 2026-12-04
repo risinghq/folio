@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { commitDates, extractFolder, findCommit } from "./checkout.ts";
+import { extractFolder, fileHistory, findCommit } from "./checkout.ts";
 import type { VersionLink } from "./layout.ts";
 import type { ResolvedOptions } from "./options.ts";
 import { hasFolder, loadSites, rootLanguage, type Site } from "./site.ts";
@@ -27,7 +27,7 @@ export async function loadCurrent(
 ): Promise<Edition> {
   const dir = join(root, options.docs);
   const sites = await loadSites(
-    { dir, folder: "", updated: commitDates(dir) },
+    { dir, folder: "", history: fileHistory(dir) },
     options,
     base,
   );
@@ -69,8 +69,8 @@ async function loadVersion(
     languages: [first, ...others],
   };
   const folder = `${name}/`;
-  const updated = commitDates(docs, commit);
-  const sites = await loadSites({ dir, folder, updated }, options, base);
+  const history = fileHistory(docs, commit);
+  const sites = await loadSites({ dir, folder, history }, options, base);
   return { folder, options, dir, sites };
 }
 

@@ -5,6 +5,7 @@ import { unescape } from "node:querystring";
 
 import { imageSize } from "image-size";
 
+import type { FileHistory } from "./checkout.ts";
 import type { Alternate } from "./layout.ts";
 import type { LinkContext } from "./links.ts";
 import { readManual, type PageEntry } from "./manual.ts";
@@ -42,8 +43,8 @@ export interface Site {
   links: LinkContext;
   /** Every docs folder file a page or the home page shows. */
   files: string[];
-  /** The date, `YYYY-MM-DD`, each docs folder file was last committed. */
-  updated: Map<string, string>;
+  /** Each docs folder file's history. */
+  history: Map<string, FileHistory>;
 }
 
 /** Where a page, or the home page with no slug, is in each language. */
@@ -207,8 +208,7 @@ export interface Source {
   dir: string;
   /** Its version's folder under `docs/`, such as `1.x/`; `""` for the current one. */
   folder: string;
-  /** The date each of its files was last committed. */
-  updated: Map<string, string>;
+  history: Map<string, FileHistory>;
 }
 
 /**
@@ -216,7 +216,7 @@ export interface Source {
  * renders every page their indexes list, and the home pages.
  */
 export async function loadSites(
-  { dir, folder: version, updated }: Source,
+  { dir, folder: version, history }: Source,
   options: ResolvedOptions,
   base: string,
 ): Promise<[Site, ...Site[]]> {
@@ -322,7 +322,7 @@ export async function loadSites(
       description: summaries.find(Boolean) ?? "",
       links,
       files: [...new Set(shown.flatMap((page) => page.files))],
-      updated,
+      history,
     };
   };
 

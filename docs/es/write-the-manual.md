@@ -33,8 +33,8 @@ sigue es su descripción para los buscadores. La barra lateral numera las págin
 en el orden del índice.
 
 Una página puede empezar con frontmatter en YAML. `title` reemplaza al
-encabezado `#` si falta, y `description` al primer párrafo. Las demás claves se
-ignoran, y nada de esto aparece en la página.
+encabezado `#` si falta, `description` al primer párrafo, y `authors` a las
+[personas que nombra git](#autores). Las demás claves se ignoran.
 
 ```md
 ---
@@ -47,10 +47,35 @@ Cada encabezado `##` y `###` recibe un ancla y una entrada en el contenido de la
 página. En una pantalla ancha, el contenido va en una columna a la derecha. En
 una angosta, se pliega al inicio de la página.
 
-Al pie de la página está la fecha del último commit que cambió su archivo. Un
-archivo sin commits, o un clon sin historial, no muestra fecha. Si el sitio
-tiene [`url`](options.md), el menú junto a Copiar página también abre ChatGPT o
-Claude con la petición de leer el Markdown de la página.
+Si el sitio tiene [`url`](options.md), el menú junto a Copiar página también
+abre ChatGPT o Claude con la petición de leer el Markdown de la página.
+
+## Autores
+
+Debajo del título, la página nombra a las personas que hicieron commits en su
+archivo y muestra la fecha del último cambio. Primero va quien hizo más commits.
+Los coautores cuentan, los bots no, y un archivo que cambia de lugar conserva su
+historial. Un clon sin historial no nombra a nadie.
+
+Quien hace commits con su dirección noreply de GitHub aparece con su foto y un
+enlace a su perfil. Para los demás, agrégalos en [`authors`](options.md), por su
+usuario de GitHub o por su nombre en git:
+
+```json
+"authors": {
+  "Ana": { "name": "Ana Ruiz", "url": "https://ana.example", "avatar": "https://ana.example/yo.png" }
+}
+```
+
+Si git no sabe quién escribió una página, dilo en su frontmatter:
+
+```md
+---
+authors: Ana, octocat
+---
+```
+
+Con `authors: false` en las opciones, ninguna página nombra a nadie.
 
 ## Búsqueda
 

@@ -91,7 +91,7 @@ describe("a site with an address", () => {
     ]);
   }, 60_000);
 
-  it("dates each page in the sitemap and its footer by its last commit", () => {
+  it("dates each page in the sitemap and its byline by its last commit", () => {
     const xml = readFileSync(join(outDir, "sitemap.xml"), "utf8");
     const dates = [...xml.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)];
     expect(dates.map((date) => date[1])).toEqual(
@@ -246,6 +246,7 @@ describe("a page whose site has no address", () => {
         islands: [],
         files: [],
         siteLinks: [],
+        authors: [],
       },
       assets: { head: "" },
     });

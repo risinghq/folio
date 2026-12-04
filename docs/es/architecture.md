@@ -9,7 +9,7 @@ Después, el navegador agrega la búsqueda y las [islas](islands.md).
   que pedirte.
   - `docs/README.md` ordena las páginas.
   - `package.json` da el título, la versión y los enlaces.
-  - El historial de git pone la fecha de cada página.
+  - El historial de git da la fecha y los autores de cada página.
 - **La generación.** Un plugin de Vite crea todas las páginas, y el servidor de
   desarrollo usa el mismo código.
   - El markdown pasa a ser un artículo, con sus avisos y figuras.
