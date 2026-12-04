@@ -1,56 +1,47 @@
-folio 0.3.0 is out.
+folio 0.4.0 is out.
 
-It comes right after 0.2.0 and changes how wide demos are. It also adds two
-kinds of page.
+It comes right after 0.3.0 and is about large manuals. It also tidies the
+header.
 
 ```sh
-bun add -d @risinghq/folio@0.3.0
+bun add -d @risinghq/folio@0.4.0
 ```
 
-Islands were too wide in 0.2.0, and most of them had nothing to put in that
-space. They now stop at 880 px, or 960 px on a page with `layout: wide`.
+I built Cloudflare's documentation with folio, about 7,250 pages, and fixed what
+got in the way. Social cards are now drawn in up to four threads and use less
+memory. A manual of 544 pages builds in 6 seconds instead of 19, with half the
+memory.
 
-The index can list a markdown file from outside the docs folder. Your
-contributing guide stays where GitHub looks for it and becomes a page too:
+When pages cannot render, the build now lists all of them by name. It used to
+stop at the first one.
 
-```md
-- [Contributing](../CONTRIBUTING.md)
-```
+The links to npm and to the repository are now icons beside each other in the
+header.
 
-A page can stand alone, such as a showcase or a changelog. Leave it out of the
-index and link it from the header. It has no sidebar and no authors:
-
-```json
-"nav": [{ "text": "Showcase", "href": "showcase.md" }]
-```
-
-`authors: false` in a page's frontmatter now hides its authors. The option of
-the same name still hides them everywhere, and the new `updated: false` option
-hides the dates.
-
-On a phone, the header had no room for its links and hid them. They are now in a
-menu. A heading named "Versions" or "Content" no longer clashes with a part of
-folio's own page.
+An image path that starts with `/` can now start from the docs folder. Headings
+inside tabs and other containers no longer share an address.
 
 ## Breaking changes
 
-This matters only if your stylesheet or scripts use folio's own ids. They now
-start with an underscore:
+This matters only if your stylesheet uses the class of the header's buttons. It
+has a new name:
 
 ```css
-/* 0.2.0 */
-#sidebar {
+/* 0.3.0 */
+.menu-toggle {
 }
 
-/* 0.3.0 */
-#_sidebar {
+/* 0.4.0 */
+.icon-button {
 }
 ```
 
-The class `language-toggle` is now `menu-toggle`.
+folio now needs Node 22.12 or later.
 
 ## Known problems
 
+- Search downloads about 1.5 KB for each page the first time a reader uses it.
+  That is too much for a manual of several thousand pages.
 - folio does not tell you when a translation is older than its original.
 - Vercel clones only the last commits, so pages built there show no authors.
 
