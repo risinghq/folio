@@ -48,9 +48,9 @@ layout: doc
 An alias is now the page's old path without `.md`. Write `old/page`;
 `/old/page/` stops the build.
 
-An index that lists a page twice stops the build. Keep one of the two lines. So
-do two pages with the same address, such as `api.md` and `api/index.md`, where
-one used to replace the other. Rename one of them.
+An index that lists a page twice stops the build. Keep one of the two lines. Two
+pages with the same address stop it too, such as `api.md` and `api/index.md`,
+where one used to replace the other. Rename one of them.
 
 `::: tabs`, `::: steps` and `::: cards` used to stay as text. Now they stop the
 build when they do not hold [the list they need][format].
