@@ -58,7 +58,7 @@ export interface FolioOptions {
    * such as `{ "1.x": "v1.9.0" }`. Each is served under `docs/<name>`.
    */
   versions?: Record<string, string>;
-  /** The repository's web address. Adds the GitHub link and "Edit this page". */
+  /** The repository's web address. Adds its icon to the header, and "Edit this page". */
   repository?: string;
   /** The branch "Edit this page" opens. */
   branch?: string;
