@@ -1,6 +1,6 @@
 import { byline, type Credit } from "./credits.ts";
 import { glyph } from "./glyphs.ts";
-import { groupPages, type PageEntry } from "./manual.ts";
+import { firstPage, type Section } from "./manual.ts";
 import {
   escapeHtml,
   islandElement,
@@ -14,6 +14,7 @@ import {
   type Words,
 } from "./options.ts";
 import type { Routes } from "./routes.ts";
+import { breadcrumb, menuBar, pager, sidebar, written } from "./sidebar.ts";
 import type { Borrowed } from "./site.ts";
 import { english, isLatin, type Language, type Text } from "./text.ts";
 
@@ -48,7 +49,7 @@ export interface VersionLink {
 export interface PageInput {
   options: ResolvedOptions;
   routes: Routes;
-  pages: PageEntry[];
+  sections: Section[];
   assets: Assets;
   /** English when unset. */
   language?: Language;
@@ -171,8 +172,6 @@ ${shell.body}
 `;
 }
 
-const pageNumber = (index: number) => String(index + 1).padStart(2, "0");
-
 function searchButton(assets: Assets, text: Text): string {
   if (!assets.search) return "";
   const words = `data-results="${escapeHtml(text.results)}" data-no-results="${escapeHtml(text.noResults)}"`;
@@ -245,9 +244,9 @@ function withoutOldIslands(html: string, input: PageInput, text: Text): string {
 }
 
 function header(input: PageInput, inManual: boolean): string {
-  const { options, routes, pages, assets } = input;
+  const { options, routes, sections, assets } = input;
   const { text } = input.language ?? english;
-  const manual = `<a href="${routes.page(pages[0]?.slug ?? "")}"${inManual ? ' aria-current="true"' : ""}>${escapeHtml(text.manual)}</a>`;
+  const manual = `<a href="${routes.page(firstPage(sections))}"${inManual ? ' aria-current="true"' : ""}>${escapeHtml(text.manual)}</a>`;
   const links = [
     ...options.nav.map(({ text: words, href }) => ({
       text: inLanguage(words, input),
@@ -277,52 +276,6 @@ ${searchButton(assets, text)}${languageMenu(input, text)}<button class="theme-to
 </header>`;
 }
 
-/** The untranslated pages, under the name of the language each is written in. */
-function untranslatedList(input: PageInput, current: string): string {
-  const { routes, borrowed = new Map<string, Borrowed>() } = input;
-  const groups = Map.groupBy(borrowed.values(), (page) => page.language);
-  return [...groups]
-    .map(([language, pages]) => {
-      const items = pages
-        .map(({ slug, title }) => {
-          const currentAttr = slug === current ? ' aria-current="page"' : "";
-          return `<li><a href="${routes.page(slug)}"${currentAttr}><span class="num"></span><span>${escapeHtml(title)}</span></a></li>`;
-        })
-        .join("");
-      return `<div ${written(language)}><p class="sidebar-group">${escapeHtml(language.name)}</p><ul>${items}</ul></div>`;
-    })
-    .join("");
-}
-
-/** The attributes of text in another language than the page around it. */
-function written({ code, dir }: Language): string {
-  return `lang="${code}" dir="${dir}"`;
-}
-
-function sidebar(input: PageInput, current: string): string {
-  const { pages, routes } = input;
-  const { text } = input.language ?? english;
-  const item = (page: PageEntry) => {
-    const index = pages.indexOf(page);
-    const currentAttr = page.slug === current ? ' aria-current="page"' : "";
-    return `<li><a href="${routes.page(page.slug)}"${currentAttr}><span class="num">${pageNumber(index)}</span><span>${escapeHtml(page.title)}</span></a></li>`;
-  };
-  const lists = groupPages(pages)
-    .map(({ group, pages: grouped }) => {
-      const heading = group
-        ? `<p class="sidebar-group">${escapeHtml(group)}</p>`
-        : "";
-      return `${heading}<ol>${grouped.map(item).join("")}</ol>`;
-    })
-    .join("\n");
-  const manual = escapeHtml(text.manual);
-  return `<nav class="sidebar" id="sidebar" aria-label="${manual}">
-<div class="sidebar-head"><span>${manual}</span><span>${pages.length}</span><button class="menu-close" type="button" aria-label="${escapeHtml(text.closeManual)}"></button></div>
-${lists}
-${untranslatedList(input, current)}</nav>
-<div class="scrim" aria-hidden="true"></div>`;
-}
-
 function headingList(page: RenderedPage): string {
   return page.headings
     .map(
@@ -344,23 +297,6 @@ function inlineToc(page: RenderedPage, text: Text, lang: string): string {
   return page.headings.length
     ? `<details class="toc-inline"><summary>${escapeHtml(text.onThisPage)}</summary><ul${lang}>${headingList(page)}</ul></details>`
     : "";
-}
-
-function pager(input: PageInput, index: number): string {
-  const { pages, routes } = input;
-  const { text, dir } = input.language ?? english;
-  const [back, forward] = dir === "rtl" ? ["→", "←"] : ["←", "→"];
-  const link = (offset: number, rel: string, label: string) => {
-    const page = pages[index + offset];
-    if (!page) return "";
-    const number = pageNumber(index + offset);
-    const caption =
-      rel === "prev"
-        ? `${back} ${label} · ${number}`
-        : `${number} · ${label} ${forward}`;
-    return `<a href="${routes.page(page.slug)}" rel="${rel}"><span>${caption}</span>${escapeHtml(page.title)}</a>`;
-  };
-  return `<nav class="pager" aria-label="${escapeHtml(text.pages)}">${link(-1, "prev", escapeHtml(text.previous))}${link(1, "next", escapeHtml(text.next))}</nav>`;
 }
 
 /** An option's words in the page's language, or else in the default one. */
@@ -435,11 +371,7 @@ function manualBody(
   input: PageInput,
   { slug, title, main, banner = "", aside = "" }: ManualParts,
 ): string {
-  const { routes, pages, language = english } = input;
-  const index = pages.findIndex((entry) => entry.slug === slug);
-  const number = index === -1 ? "" : pageNumber(index);
-  const first = routes.page(pages[0]?.slug ?? "");
-  const manual = escapeHtml(language.text.manual);
+  const { routes, language = english } = input;
   const actions = input.markdown
     ? pageActions(
         input.markdown,
@@ -448,11 +380,11 @@ function manualBody(
       )
     : "";
   return `${header(input, true)}${banner}
-<div class="menu-bar"><button class="menu-button" type="button" aria-controls="sidebar" aria-expanded="false"><span class="menu-icon" aria-hidden="true"></span>${manual}</button><span class="menu-crumb">/ ${number} ${escapeHtml(title)}</span></div>
+${menuBar(input, slug, title)}
 <div class="doc-layout">
 ${sidebar(input, slug)}
 <main id="content" class="doc">
-<div class="doc-head"><p class="crumb"><a href="${first}">${manual}</a>${number && ` / ${number}`}</p>${actions}</div>
+<div class="doc-head">${breadcrumb(input, slug)}${actions}</div>
 ${main}
 </main>
 ${aside}
@@ -461,7 +393,7 @@ ${footer(input)}`;
 }
 
 export function manualPage(input: ManualPageInput): string {
-  const { options, routes, pages, slug, page, language = english } = input;
+  const { options, routes, slug, page, language = english } = input;
   const { text } = language;
   const borrowed = input.borrowed?.get(slug);
   const lang = borrowed ? ` ${written(borrowed.language)}` : "";
@@ -469,7 +401,6 @@ export function manualPage(input: ManualPageInput): string {
   const editUrl = newerThan(input)
     ? undefined
     : repositoryFileUrl(options, "edit", `${source}.md`);
-  const index = pages.findIndex((entry) => entry.slug === slug);
   const commits = repositoryFileUrl(options, "commits", `${source}.md`);
   const main = `${inlineToc(page, text, lang)}
 <h1${lang}>${escapeHtml(page.title)}</h1>
@@ -477,7 +408,7 @@ ${byline(input.credits ?? [], input.updated, commits, language)}
 <article class="prose"${lang}>
 ${withoutOldIslands(page.html, input, text)}
 </article>
-<footer class="doc-footer">${editLink(editUrl, text)}${index === -1 ? "" : pager(input, index)}</footer>`;
+<footer class="doc-footer">${editLink(editUrl, text)}${pager(input, slug)}</footer>`;
   const author = { ...input, language: borrowed?.language ?? language };
   return document(
     {
@@ -552,9 +483,9 @@ export interface HomePageInput extends PageInput {
 
 /** The home page: the folder's `index.md`, or a link to the manual. */
 export function homePage(input: HomePageInput): string {
-  const { options, routes, pages, home } = input;
+  const { options, routes, sections, home } = input;
   const { text } = input.language ?? english;
-  const first = routes.page(pages[0]?.slug ?? "");
+  const first = routes.page(firstPage(sections));
   const main = home
     ? homeMain(home, input)
     : `<main id="content" class="not-found"><h1>${escapeHtml(options.title)}</h1><p><a href="${first}">${escapeHtml(text.readManual)}</a></p></main>`;
@@ -577,12 +508,20 @@ ${footer(input)}`;
 }
 
 export function notFoundPage(input: PageInput): string {
-  const { options, routes, pages } = input;
+  const { options, routes, sections } = input;
   const { text } = input.language ?? english;
-  const items = pages
+  // A manual in sections can have too many pages to list.
+  const entries =
+    sections.length > 1
+      ? sections.map(({ title = text.manual, pages }) => ({
+          title,
+          slug: pages[0]?.slug ?? "",
+        }))
+      : sections.flatMap(({ pages }) => pages);
+  const items = entries
     .map(
-      (page) =>
-        `<li><a href="${routes.page(page.slug)}">${escapeHtml(page.title)}</a></li>`,
+      ({ slug, title }) =>
+        `<li><a href="${routes.page(slug)}">${escapeHtml(title)}</a></li>`,
     )
     .join("");
   const title = escapeHtml(text.notFound);

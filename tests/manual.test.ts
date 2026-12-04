@@ -1,53 +1,65 @@
-import { readFileSync } from "node:fs";
-
 import { describe, expect, it } from "vitest";
 
-import { groupPages, readManual } from "../src/manual.ts";
+import { readManual } from "../src/manual.ts";
+
+/** Reads a manual from its indexes, by file name. */
+const manual = (indexes: Record<string, string>) =>
+  readManual({ read: (file) => indexes[file] ?? "" });
 
 describe("readManual", () => {
-  it("lists the index's pages in order with plain titles", () => {
-    const index = readFileSync(
-      new URL("fixture/docs/README.md", import.meta.url),
-      "utf8",
-    );
-    expect(readManual(index)).toEqual([
-      { slug: "getting-started", title: "Getting started" },
-      { slug: "create-thing", title: "createThing" },
-      { slug: "guide/writing", title: "Writing pages", group: "Guide" },
+  it("reads pages in order, under the headings and items they are in", () => {
+    const [section] = manual({
+      "README.md":
+        "# M\n\n- [`start`](start.md)\n\n## Guide\n\n- [A](./guide/a.md) `new`\n  - [B](guide/b.md)\n- More\n  - [Site](https://example.com)\n",
+    });
+    expect(section?.pages).toEqual([
+      { slug: "start", title: "start" },
+      { slug: "guide/a", title: "A" },
+      { slug: "guide/b", title: "B" },
     ]);
-  });
-
-  it("groups pages under the heading above their list", () => {
-    const pages = readManual(
-      "# M\n\n## Guide\n\n- [A](guide/a.md)\n- [B](./guide/b.md)\n\n## API\n\n- [C](api/c.md)",
-    );
-    expect(groupPages(pages)).toEqual([
+    expect(section?.groups).toEqual([
+      { items: [{ slug: "start", title: "start", items: [] }] },
       {
-        group: "Guide",
-        pages: [
-          { slug: "guide/a", title: "A", group: "Guide" },
-          { slug: "guide/b", title: "B", group: "Guide" },
+        title: "Guide",
+        items: [
+          {
+            slug: "guide/a",
+            title: "A",
+            badge: "new",
+            items: [{ slug: "guide/b", title: "B", items: [] }],
+          },
+          {
+            title: "More",
+            items: [{ href: "https://example.com", title: "Site", items: [] }],
+          },
         ],
       },
-      { group: "API", pages: [{ slug: "api/c", title: "C", group: "API" }] },
     ]);
   });
 
-  it("rejects a link out of the docs folder", () => {
-    expect(() => readManual("- [Up](../up.md)")).toThrow(
-      "does not link to a page",
-    );
+  it("starts a section at a link to a folder's index", () => {
+    const sections = manual({
+      "README.md": "- [Start](start.md)\n- [API](api/README.md)\n",
+      "api/README.md": "- [Call](call.md)\n",
+    });
+    expect(
+      sections.map(({ folder, title, pages }) => [folder, title, pages]),
+    ).toEqual([
+      ["", undefined, [{ slug: "start", title: "Start" }]],
+      ["api/", "API", [{ slug: "api/call", title: "Call" }]],
+    ]);
   });
 
-  it("rejects an index with no list", () => {
-    expect(() => readManual("# Empty\n\nNo pages.")).toThrow(
-      "has no list of pages",
-    );
-  });
-
-  it("rejects an item that does not link to a page", () => {
-    expect(() => readManual("- [Site](https://example.com)")).toThrow(
-      "does not link to a page",
-    );
+  it.each([
+    ["a link out of the docs folder", "- [Up](../up.md)", "does not link"],
+    ["an item without a link or a list", "- Words", "does not link"],
+    ["a page listed twice", "- [A](a.md)\n- [B](a.md)", "lists a.md twice"],
+    [
+      "two pages at one address",
+      "- [A](a.md)\n- [B](a/index.md)",
+      "have the same address",
+    ],
+  ])("rejects %s", (_, index, message) => {
+    expect(() => manual({ "README.md": index })).toThrow(message);
   });
 });

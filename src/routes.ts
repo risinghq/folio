@@ -40,7 +40,10 @@ export function routesFor(
 ): Routes {
   const root = base.endsWith("/") ? base : `${base}/`;
   const docs = `${root}docs/${version}`;
-  const page = (slug: string) => `${docs}${slug}`;
+  const file = (path: string) => `${docs}${path}`;
+  // A folder's index.md opens at the folder. The language's own is the home page.
+  const page = (slug: string) =>
+    file(slug === `${folder}index` ? slug : slug.replace(/\/index$/, ""));
   const isSiteHome = main && !version;
   const agents = version ? docs : root;
   const home = isSiteHome ? root : page(folder).slice(0, -1);
@@ -48,7 +51,7 @@ export function routesFor(
     root,
     home,
     page,
-    file: page,
+    file,
     site: (path) => `${root}${path}`,
     card: (slug) => {
       if (slug) return `${root}og/docs/${slug}.png`;

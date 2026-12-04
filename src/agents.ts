@@ -1,7 +1,7 @@
 import { Marked, type Token, type Tokens } from "marked";
 
 import { resolveAsset, resolveLink, rewriteHtml } from "./links.ts";
-import { groupPages } from "./manual.ts";
+import { pagesIn } from "./manual.ts";
 import { islandComment, splitFrontmatter } from "./markdown.ts";
 import type { ResolvedOptions } from "./options.ts";
 import type { Routes } from "./routes.ts";
@@ -128,18 +128,22 @@ export function agentFiles(site: Site, options: ResolvedOptions): AgentFile[] {
     files.push({ path: routes.markdown(), body: `${head}${body}${footer}` });
   }
 
-  // One section per group of the manual's index, as llmstxt.org lists files.
-  const sections = groupPages(site.pages)
-    .map(({ group, pages: grouped }) => {
-      const list = grouped
-        .map((page) => {
-          const about = site.rendered.get(page.slug)?.summary;
-          const url = link(routes, routes.markdown(page.slug));
-          return `- [${page.title}](${url})${about ? `: ${about}` : ""}`;
-        })
-        .join("\n");
-      return `## ${group ?? site.language.text.manual}\n\n${list}\n\n`;
-    })
+  // One heading per group of the manual's indexes, as llmstxt.org lists files.
+  const sections = site.sections
+    .flatMap((section) =>
+      section.groups.map((group) => {
+        const list = pagesIn(group.items)
+          .map((page) => {
+            const about = site.rendered.get(page.slug)?.summary;
+            const url = link(routes, routes.markdown(page.slug));
+            return `- [${page.title}](${url})${about ? `: ${about}` : ""}`;
+          })
+          .join("\n");
+        const names = [section.title, group.title].filter(Boolean);
+        const heading = names.join(": ") || site.language.text.manual;
+        return list && `## ${heading}\n\n${list}\n\n`;
+      }),
+    )
     .join("");
   const title = `# ${options.title}\n\n${description ? `> ${description}\n\n` : ""}`;
   files.push({

@@ -9,10 +9,10 @@ const markdown = readFileSync(
   "utf8",
 );
 const context = {
-  pages: [
-    { slug: "getting-started", title: "Getting started" },
-    { slug: "create-thing", title: "createThing" },
-  ],
+  pages: new Map([
+    ["getting-started", "getting-started"],
+    ["create-thing", "create-thing"],
+  ]),
   pageUrl: (slug: string) => `/base/docs/${slug}`,
   homeUrl: () => "/base/",
   sourceUrl: (file: string) =>
@@ -212,10 +212,7 @@ const nested = await renderPage(
   ),
   {
     ...context,
-    pages: [
-      ...context.pages,
-      { slug: "guide/writing", title: "Writing pages" },
-    ],
+    pages: new Map([...context.pages, ["guide/writing", "guide/writing"]]),
     sourceUrl: (file: string) => `source:${file}`,
     hasFile: (file: string) => file === "../vite.config.ts",
     slug: "guide/writing",

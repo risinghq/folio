@@ -8,7 +8,7 @@ import { imageSize } from "image-size";
 import type { FileHistory } from "./checkout.ts";
 import type { Alternate } from "./layout.ts";
 import type { LinkContext } from "./links.ts";
-import { readManual, type PageEntry } from "./manual.ts";
+import { readManual, type PageEntry, type Section } from "./manual.ts";
 import { pageTitle, renderPage, type RenderedPage } from "./markdown.ts";
 import { repositoryFileUrl, type ResolvedOptions } from "./options.ts";
 import { routesFor, type Routes } from "./routes.ts";
@@ -28,6 +28,8 @@ export interface Site {
   /** The language's folder in the docs folder, such as `es/`, or `""`. */
   folder: string;
   routes: Routes;
+  sections: Section[];
+  /** The pages of every section, in order. */
   pages: PageEntry[];
   rendered: Map<string, RenderedPage>;
   /** The untranslated pages, by the slug each would have in this language. */
@@ -117,34 +119,36 @@ export function rootLanguage(
 }
 
 /**
- * The pages of a language, with slugs from the docs folder. A language's
- * folder may hold an index of its own. Without one, its pages follow the docs
- * folder's index, each under its own title.
+ * The sections of a language. Its folder may hold an index of its own. Without
+ * one, its pages follow the docs folder's indexes, each under its own title.
  */
-async function readIndex(
-  dir: string,
-  folder: string,
-  docs: string,
-): Promise<PageEntry[]> {
-  const index = join(folder, "README.md");
-  if (!folder || existsSync(join(dir, index))) {
-    const source = await readFile(join(dir, index), "utf8");
-    const pages = readManual(source, join(docs, index));
-    return pages.map((page) => ({ ...page, slug: `${folder}${page.slug}` }));
+function readSections(dir: string, folder: string, docs: string): Section[] {
+  const read = (file: string) => readFileSync(join(dir, file), "utf8");
+  const index = join(docs, "README.md");
+  if (!folder || existsSync(join(dir, folder, "README.md"))) {
+    const sections = readManual({ read }, folder, docs);
+    if (sections.length === 0)
+      throw new Error(
+        `${join(docs, folder, "README.md")} has no list of pages`,
+      );
+    return sections;
   }
-  const translated = (await readIndex(dir, "", docs))
-    .map((page) => ({ ...page, slug: `${folder}${page.slug}` }))
-    .filter(({ slug }) => existsSync(join(dir, `${slug}.md`)));
-  if (translated.length === 0)
-    throw new Error(
-      `folio: ${join(docs, folder)} has no page that ${join(docs, "README.md")} lists`,
-    );
-  return Promise.all(
-    translated.map(async (page) => {
-      const source = await readFile(join(dir, `${page.slug}.md`), "utf8");
-      return { ...page, title: pageTitle(source) || page.title };
-    }),
+  const sections = readManual(
+    {
+      read: (file) => read(file.slice(folder.length)),
+      title: (slug, title) =>
+        existsSync(join(dir, `${slug}.md`))
+          ? pageTitle(read(`${slug}.md`)) || title
+          : undefined,
+    },
+    folder,
+    docs,
   );
+  if (sections.length === 0)
+    throw new Error(
+      `folio: ${join(docs, folder)} has no page that ${index} lists`,
+    );
+  return sections;
 }
 
 /** A page of the docs folder itself whose address a language or a version takes. */
@@ -162,6 +166,7 @@ function checkFolders(pages: PageEntry[], folders: string[], docs: string) {
 interface Manual {
   language: Language;
   folder: string;
+  sections: Section[];
   pages: PageEntry[];
   sources: Map<string, string>;
 }
@@ -172,7 +177,8 @@ async function readLanguage(
   code: string,
   folder: string,
 ): Promise<Manual> {
-  const pages = await readIndex(dir, folder, options.docs);
+  const sections = readSections(dir, folder, options.docs);
+  const pages = sections.flatMap((section) => section.pages);
   const sources = await Promise.all(
     pages.map(
       async ({ slug }) =>
@@ -182,9 +188,26 @@ async function readLanguage(
   return {
     language: languageOf(code, options.text),
     folder,
+    sections,
     pages,
     sources: new Map(sources),
   };
+}
+
+/** The page each path of a link opens: a page's own, or a section's first. */
+function pagePaths(manuals: Manual[], missing: Missing[]): Map<string, string> {
+  const sections = manuals
+    .flatMap((manual) => manual.sections)
+    .filter(({ title }) => title !== undefined);
+  return new Map([
+    ...sections.map(({ folder, pages }): [string, string] => [
+      `${folder}README`,
+      pages[0]?.slug ?? "",
+    ]),
+    ...[...manuals.flatMap(({ pages }) => pages), ...missing].map(
+      ({ slug }): [string, string] => [slug, slug],
+    ),
+  ]);
 }
 
 type Missing = Omit<Borrowed, "page"> & { from: Manual };
@@ -243,10 +266,7 @@ export async function loadSites(
       main: folder === main.folder,
     });
   const shared = {
-    pages: [
-      ...manuals.flatMap(({ pages }) => pages),
-      ...[...missing.values()].flat(),
-    ],
+    pages: pagePaths(manuals, [...missing.values()].flat()),
     folders,
     homeUrl: (folder: string) => routesIn(folder).home,
     // An older version has only its docs folder on disk, so a link out of it is trusted.
@@ -257,7 +277,7 @@ export async function loadSites(
   };
 
   const load = async (manual: Manual): Promise<Site> => {
-    const { language, folder, pages, sources } = manual;
+    const { language, folder, sections, pages, sources } = manual;
     const routes = routesIn(folder);
     const links: LinkContext = {
       ...shared,
@@ -313,6 +333,7 @@ export async function loadSites(
       language,
       folder,
       routes,
+      sections,
       pages,
       rendered,
       borrowed,

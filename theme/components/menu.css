@@ -27,14 +27,21 @@
 .menu:dir(rtl) {
   transform-origin: top left;
 }
-/* Its button stands at the start of the header, so it opens the other way. */
-.version-menu {
+/* Their buttons stand at the start of a line, so they open the other way. */
+.version-menu,
+.section-menu {
   position-area: block-end span-inline-end;
   min-width: 120px;
   transform-origin: top left;
 }
-.version-menu:dir(rtl) {
+:is(.version-menu, .section-menu):dir(rtl) {
   transform-origin: top right;
+}
+.section-menu {
+  min-width: 220px;
+  max-height: 60vh;
+  overflow-y: auto;
+  font-family: var(--font);
 }
 .menu:popover-open {
   opacity: 1;
