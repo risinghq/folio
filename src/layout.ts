@@ -2,7 +2,6 @@ import { byline, type Credit } from "./credits.ts";
 import { glyph } from "./glyphs.ts";
 import { firstPage, type Section } from "./manual.ts";
 import {
-  escapeHtml,
   islandElement,
   replaceIslands,
   trailingIsland,
@@ -16,6 +15,7 @@ import {
 import type { Routes } from "./routes.ts";
 import { breadcrumb, menuBar, pager, sidebar, written } from "./sidebar.ts";
 import type { Borrowed } from "./site.ts";
+import { escapeHtml } from "./strings.ts";
 import { english, isLatin, type Language, type Text } from "./text.ts";
 
 /** What a built page links to: Vite's script and style tags for the client entry. */
@@ -362,7 +362,7 @@ interface ManualParts {
   main: string;
   /** Above the page, what the reader should know before it. */
   banner?: string;
-  /** Beside the page. */
+  /** Beside the page. A page without it takes the column. */
   aside?: string;
 }
 
@@ -381,7 +381,7 @@ function manualBody(
     : "";
   return `${header(input, true)}${banner}
 ${menuBar(input, slug, title)}
-<div class="doc-layout">
+<div class="doc-layout${aside ? "" : " doc-wide"}">
 ${sidebar(input, slug)}
 <main id="content" class="doc">
 <div class="doc-head">${breadcrumb(input, slug)}${actions}</div>
@@ -410,17 +410,24 @@ ${withoutOldIslands(page.html, input, text)}
 </article>
 <footer class="doc-footer">${editLink(editUrl, text)}${pager(input, slug)}</footer>`;
   const author = { ...input, language: borrowed?.language ?? language };
+  const banner = notice(input, borrowed !== undefined);
+  const body =
+    page.layout === "home"
+      ? `${header(input, true)}${banner}
+${homeMain(page, input, lang)}
+${footer(input)}`
+      : manualBody(input, {
+          slug,
+          title: page.title,
+          main,
+          banner,
+          aside: page.layout === "wide" ? "" : rail(page, text, lang),
+        });
   return document(
     {
       title: `${page.title} · ${options.title}`,
       description: page.summary,
-      body: manualBody(input, {
-        slug,
-        title: page.title,
-        main,
-        banner: notice(input, borrowed !== undefined),
-        aside: rail(page, text, lang),
-      }),
+      body,
       social: {
         title: page.title,
         url: routes.absolute(routes.page(slug)),
@@ -461,18 +468,18 @@ export function absentPage(input: AbsentPageInput): string {
 }
 
 /**
- * The home page's text. An island that ends `index.md` stands beside the text
- * instead of under it.
+ * The text of a page with the home page's layout. An island that ends the page
+ * stands beside the text instead of under it.
  */
-function homeMain(home: RenderedPage, input: PageInput): string {
+function homeMain(home: RenderedPage, input: PageInput, lang = ""): string {
   const { options, language = english } = input;
   const heading = `<h1>${escapeHtml(home.title || options.title)}</h1>`;
   const html = withoutOldIslands(home.html, input, language.text);
   const { body, island } = trailingIsland(html);
   if (!island)
-    return `<main id="content" class="home">${heading}<div class="prose">
+    return `<main id="content" class="home"${lang}>${heading}<div class="prose">
 ${html}</div></main>`;
-  return `<main id="content" class="home home-split"><div class="home-text">${heading}<div class="prose">
+  return `<main id="content" class="home home-split"${lang}><div class="home-text">${heading}<div class="prose">
 ${body}</div></div>${islandElement(island)}</main>`;
 }
 

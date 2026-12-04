@@ -1,0 +1,31 @@
+/* The notes a page cites, after its text. */
+
+@scope (.prose) to (.island) {
+  sup {
+    line-height: 0;
+  }
+  :scope sup a {
+    padding: 4px 2px;
+    font: 500 0.8em var(--mono);
+    color: var(--accent);
+    text-decoration: none;
+  }
+  .footnotes {
+    margin-top: 56px;
+    padding-top: 20px;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--muted);
+    border-top: 1px solid var(--line-subtle);
+  }
+  :scope .footnotes p {
+    margin-bottom: 6px;
+  }
+  .footnotes li:target {
+    color: var(--text);
+  }
+  :scope .footnotes .footnote-back {
+    color: var(--faint);
+    text-decoration: none;
+  }
+}

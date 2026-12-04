@@ -45,3 +45,14 @@ next(); // [!code ++]
 - **Store.** What it keeps.
 
 :::
+
+```sh packages
+npm install folio
+```
+
+::: tabs
+
+- **npm** comes with Node.js.
+- **bun** is a runtime.
+
+:::

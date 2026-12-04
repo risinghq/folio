@@ -56,7 +56,8 @@ unless some of them fold.
 
 A page may open with YAML frontmatter. `title` stands in for a missing `#`
 heading, `description` for the first paragraph, and `authors` for the
-[people git names](#authors). Other keys are ignored.
+[people git names](#authors). `layout` picks the page's [layout](#layouts).
+Other keys are ignored.
 
 ```md
 ---
@@ -71,6 +72,18 @@ they fold into the top of the page.
 
 With the site's [`url`](options.md), the menu beside Copy page also opens
 ChatGPT or Claude with a prompt to read the page's Markdown.
+
+[Format a page](format-a-page.md) lists what a page can hold: code, tabs, steps,
+cards, callouts and more.
+
+## Layouts
+
+A page looks like this one unless its frontmatter names another layout:
+
+| `layout` | The page                                                                                                                                 |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `wide`   | gives its islands, tables, code and cards the room of the right rail. Its contents fold into the top. Use it for a showcase.             |
+| `home`   | drops the sidebar and the contents, like [the home page](#the-home-page), and a line of links becomes buttons. Use it to open a section. |
 
 ## Authors
 
@@ -169,113 +182,3 @@ names the page and the link.
 
 The same rules apply to `href`, `src`, `srcset` and `poster` in raw HTML. A
 markdown link to an `http` or `https` address gets `rel="noreferrer"`.
-
-## Code blocks
-
-Shiki highlights a fenced block in any language it knows. A language Shiki does
-not know renders as plain text. Each block shows its language and a Copy button.
-A label in brackets after the language replaces it, to name a file:
-
-````md
-```ts [vite.config.ts]
-export default {};
-```
-````
-
-Line numbers in braces after the language mark lines, as in `ts {1,3-5}`. A
-comment at the end of a line marks that line:
-
-| Comment              | The line                                    |
-| -------------------- | ------------------------------------------- |
-| `// [!code ++]`      | is added, in green.                         |
-| `// [!code --]`      | is removed, in red. Copy leaves it out.     |
-| `// [!code focus]`   | stays sharp; the others blur until hovered. |
-| `// [!code hl]`      | is highlighted.                             |
-| `// [!code error]`   | is marked as an error.                      |
-| `// [!code warning]` | is marked as a warning.                     |
-
-The comment takes the language's own syntax, such as `# [!code ++]` in a shell
-block. folio removes it from the page.
-
-`::: code-group` shows the code blocks inside it as tabs, labelled by each
-block's language or file name. The tabs switch without JavaScript.
-
-````md
-::: code-group
-
-```sh [npm]
-npm install @risinghq/folio
-```
-
-```sh [bun]
-bun add @risinghq/folio
-```
-
-:::
-````
-
-## Callouts
-
-A GitHub alert becomes a callout titled with its kind: `NOTE`, `TIP`,
-`IMPORTANT`, `WARNING` or `CAUTION`.
-
-```md
-> [!WARNING]
-> This deletes the folder.
-```
-
-A container does the same with `::: note`, `info`, `tip`, `important`,
-`warning`, `caution` or `danger`. Text after the kind replaces the title and may
-hold inline markdown. `::: details` folds its body under the title, and
-`::: code-group` shows code blocks as tabs (see [Code blocks](#code-blocks)),
-and `::: layers` draws a list as a stack (see [Layers](#layers)). A container
-with any other kind stays as text.
-
-```md
-::: tip Keep it short
-One idea per page.
-:::
-```
-
-A quote without a marker stays a quote.
-
-## Layers
-
-`::: layers` draws a list as a stack of plates, the first item on top. Selecting
-a plate shows its text. The text after `layers` is the caption.
-
-```md
-::: layers A request
-
-- **Router.** Matches the URL to a handler.
-  - Routes
-  - Middleware
-- **Handler.** Runs your code.
-- **Database.** Answers the query.
-
-:::
-```
-
-::: layers A request
-
-- **Router.** Matches the URL to a handler.
-  - Routes
-  - Middleware
-- **Handler.** Runs your code.
-- **Database.** Answers the query.
-
-:::
-
-Each item starts with the layer's name in bold. A list inside an item puts one
-block on the plate for each of its items. The list stays a list on GitHub and in
-the page's Markdown copy, and the figure works without JavaScript.
-
-## Tables
-
-A markdown table scrolls sideways on a narrow screen instead of overflowing the
-page.
-
-| Column | Meaning            |
-| ------ | ------------------ |
-| `a`    | The first column.  |
-| `b`    | The second column. |

@@ -1,0 +1,93 @@
+/*
+ * Tabs: `::: tabs` and `::: code-group`. Each tab is a radio, its label and
+ * its panel, in that order. Labels sort into a row above the panels, and the
+ * checked radio's panel shows; arrow keys move between tabs with no script.
+ */
+
+@scope (.prose) to (.island) {
+  .tabs,
+  .code-group {
+    display: flex;
+    flex-wrap: wrap;
+    position: relative;
+    margin: 0 0 24px;
+  }
+  :is(.tabs, .code-group) > input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  :is(.tabs, .code-group) > label {
+    height: 40px;
+    padding: 0 8px;
+    line-height: 40px;
+    color: var(--faint);
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+  }
+  :is(.tabs, .code-group) > label:hover {
+    color: var(--muted);
+  }
+  :is(.tabs, .code-group) > input:checked + label {
+    color: var(--text);
+    border-bottom-color: var(--accent);
+  }
+  :is(.tabs, .code-group) > input:focus-visible + label {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  :is(.tabs, .code-group) > :is(.tab, .code) {
+    display: none;
+    order: 1;
+    flex: 0 0 100%;
+    min-width: 0;
+    border-top: 1px solid var(--line-subtle);
+  }
+  :is(.tabs, .code-group) > input:checked + label + * {
+    display: block;
+  }
+
+  .tabs > label {
+    margin-inline-end: 12px;
+    padding: 0 2px;
+    font-size: 15px;
+    font-weight: 500;
+  }
+  .tab {
+    padding-top: 18px;
+  }
+  .tab > :last-child {
+    margin-bottom: 0;
+  }
+
+  .code-group {
+    /* The right side keeps the tabs clear of the Copy button. */
+    padding: 0 80px 0 8px;
+    background: var(--bg-sunken);
+    border: 1px solid var(--line-subtle);
+    border-radius: var(--r-lg);
+    overflow: hidden;
+  }
+  .code-group > label {
+    font: 12px/40px var(--mono);
+  }
+  .code-group > .code {
+    flex-basis: calc(100% + 88px);
+    margin: 0 -80px 0 -8px;
+    border-width: 1px 0 0;
+    border-radius: 0;
+    overflow: visible;
+  }
+  /* The tab names the block, so its caption keeps only Copy, in the tab row. */
+  .code-group figcaption {
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+  }
+  .code-group figcaption span {
+    display: none;
+  }
+}

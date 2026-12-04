@@ -1,0 +1,53 @@
+/* `::: cards`: a list of links as a grid. The link covers its whole card. */
+
+@scope (.prose) to (.island) {
+  :scope .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+    gap: 12px;
+    margin: 0 0 24px;
+    padding: 0;
+    list-style: none;
+  }
+  :scope .cards > li {
+    position: relative;
+    margin: 0;
+    padding: 16px 18px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    transition:
+      background-color 0.15s,
+      border-color 0.15s;
+  }
+  :scope .cards > li:hover {
+    background: var(--surface);
+    border-color: var(--faint);
+  }
+  :scope .cards > li > a:first-child {
+    font-weight: 600;
+    color: var(--text);
+    text-decoration: none;
+    outline: none;
+  }
+  .cards > li > a:first-child::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: calc(var(--r-lg) - 1px);
+  }
+  .cards > li > a:first-child:focus-visible::after {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  :scope .cards > li > :not(a:first-child) {
+    margin: 4px 0 0;
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--muted);
+  }
+  /* A link in the text stays above the one that covers the card. */
+  .cards > li > :not(a:first-child) a {
+    position: relative;
+    z-index: 1;
+  }
+}

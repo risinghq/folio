@@ -49,6 +49,11 @@ export function fenceLanguage(info: string | undefined): string {
   return /^[\w+#-]+/.exec(info ?? "")?.[0] ?? "text";
 }
 
+/** A code block's label: its `[file]`, or else its language. */
+export function codeLabel(info: string | undefined): string {
+  return /\[([^\]]+)\]/.exec(info ?? "")?.[1] ?? fenceLanguage(info);
+}
+
 /**
  * Gives an empty line a `<wbr>`, so its inline-block box keeps a line's
  * height and a mark on it still shows. It runs on the whole block, after the

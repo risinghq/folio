@@ -58,7 +58,8 @@ en el orden del índice, salvo que algunas se plieguen.
 
 Una página puede empezar con frontmatter en YAML. `title` reemplaza al
 encabezado `#` si falta, `description` al primer párrafo, y `authors` a las
-[personas que nombra git](#autores). Las demás claves se ignoran.
+[personas que nombra git](#autores). `layout` elige el [diseño](#diseños) de la
+página. Las demás claves se ignoran.
 
 ```md
 ---
@@ -73,6 +74,18 @@ una angosta, se pliega al inicio de la página.
 
 Si el sitio tiene [`url`](options.md), el menú junto a Copiar página también
 abre ChatGPT o Claude con la petición de leer el Markdown de la página.
+
+[Dar formato a una página](format-a-page.md) muestra lo que puede llevar una
+página: código, pestañas, pasos, tarjetas, avisos y más.
+
+## Diseños
+
+Una página se ve como esta, salvo que su frontmatter elija otro diseño:
+
+| `layout` | La página                                                                                                                                                       |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `wide`   | da a sus islas, tablas, código y tarjetas el espacio de la columna derecha. Su contenido se pliega al inicio. Sirve para una galería.                           |
+| `home`   | no tiene barra lateral ni contenido, como [la página de inicio](#la-página-de-inicio), y una línea de enlaces se ve como botones. Sirve para abrir una sección. |
 
 ## Autores
 
@@ -173,117 +186,3 @@ indica la página y el enlace.
 
 Las mismas reglas valen para `href`, `src`, `srcset` y `poster` en HTML. Un
 enlace de markdown a una dirección `http` o `https` lleva `rel="noreferrer"`.
-
-## Bloques de código
-
-Shiki colorea el código de cualquier lenguaje que conoce. Los demás se muestran
-como texto simple. Cada bloque muestra su lenguaje y un botón Copiar. Una
-etiqueta entre corchetes después del lenguaje lo reemplaza, por ejemplo para dar
-el nombre de un archivo:
-
-````md
-```ts [vite.config.ts]
-export default {};
-```
-````
-
-Los números de línea entre llaves después del lenguaje marcan esas líneas, como
-en `ts {1,3-5}`. Un comentario al final de una línea marca esa línea:
-
-| Comentario           | La línea                                                        |
-| -------------------- | --------------------------------------------------------------- |
-| `// [!code ++]`      | se agregó, en verde.                                            |
-| `// [!code --]`      | se quitó, en rojo. Copiar no la incluye.                        |
-| `// [!code focus]`   | queda nítida; las demás se ven borrosas hasta pasar el puntero. |
-| `// [!code hl]`      | está resaltada.                                                 |
-| `// [!code error]`   | está marcada como error.                                        |
-| `// [!code warning]` | está marcada como advertencia.                                  |
-
-El comentario usa la sintaxis de su lenguaje, como `# [!code ++]` en un bloque
-de shell. folio lo quita de la página.
-
-`::: code-group` muestra los bloques que contiene como pestañas, con el lenguaje
-o el nombre de archivo de cada uno. Las pestañas funcionan sin JavaScript.
-
-````md
-::: code-group
-
-```sh [npm]
-npm install @risinghq/folio
-```
-
-```sh [bun]
-bun add @risinghq/folio
-```
-
-:::
-````
-
-## Avisos
-
-Una alerta de GitHub se convierte en un aviso con el título de su tipo: `NOTE`,
-`TIP`, `IMPORTANT`, `WARNING` o `CAUTION`.
-
-```md
-> [!WARNING]
-> Esto borra la carpeta.
-```
-
-Un contenedor hace lo mismo con `::: note`, `info`, `tip`, `important`,
-`warning`, `caution` o `danger`. El texto que sigue al tipo reemplaza el título
-y puede llevar markdown. `::: details` pliega su contenido bajo el título,
-`::: code-group` muestra bloques de código como pestañas (consulta
-[Bloques de código](#bloques-de-código)) y `::: layers` dibuja una lista como
-una pila (consulta [Capas](#capas)). Un contenedor de otro tipo queda como
-texto.
-
-```md
-::: tip Sé breve
-Una idea por página.
-:::
-```
-
-Una cita sin marca sigue siendo una cita.
-
-## Capas
-
-`::: layers` dibuja una lista como una pila de placas, con el primer elemento
-arriba. Al elegir una placa se ve su texto. El texto después de `layers` es la
-leyenda.
-
-```md
-::: layers Una petición
-
-- **Router.** Busca la función que corresponde a la URL.
-  - Rutas
-  - Middleware
-- **Función.** Ejecuta tu código.
-- **Base de datos.** Responde la consulta.
-
-:::
-```
-
-::: layers Una petición
-
-- **Router.** Busca la función que corresponde a la URL.
-  - Rutas
-  - Middleware
-- **Función.** Ejecuta tu código.
-- **Base de datos.** Responde la consulta.
-
-:::
-
-Cada elemento empieza con el nombre de la capa en negrita. Una lista dentro de
-un elemento pone un bloque sobre la placa por cada uno de los suyos. En GitHub y
-en la copia en Markdown sigue siendo una lista, y la figura funciona sin
-JavaScript.
-
-## Tablas
-
-En una pantalla angosta, una tabla de markdown se desplaza hacia los lados y no
-se sale de la página.
-
-| Columna | Significado         |
-| ------- | ------------------- |
-| `a`     | La primera columna. |
-| `b`     | La segunda columna. |

@@ -226,4 +226,14 @@ describe("the built site in a browser", () => {
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     expect(copied).toBe("next();");
   });
+
+  it("opens the tabs of one name together, and again on the next page view", async () => {
+    await page.goto(`${url}docs/guide/writing`);
+    const shown = page.locator(".tab:visible");
+    await expect(shown.textContent()).resolves.toContain("comes with Node.js.");
+    await page.click(".code-group > label:has-text('bun')");
+    await expect(shown.textContent()).resolves.toContain("is a runtime.");
+    await page.reload();
+    await expect.poll(() => shown.textContent()).toContain("is a runtime.");
+  });
 });

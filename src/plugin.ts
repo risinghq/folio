@@ -12,7 +12,7 @@ import { cacheHeaders, vercelRoutes, writeVercelOutput } from "./hosts.ts";
 import { iconFiles, iconLinks, logoUri, readLogo, type Logo } from "./icons.ts";
 import { exportedIslands, missingIslands } from "./island-names.ts";
 import { absentPage, homePage, manualPage, notFoundPage } from "./layout.ts";
-import { escapeHtml, type RenderedPage } from "./markdown.ts";
+import type { RenderedPage } from "./markdown.ts";
 import { markdownPath, pageRoute, prefersMarkdown } from "./negotiate.ts";
 import { renderCard } from "./og.ts";
 import {
@@ -23,6 +23,7 @@ import {
 } from "./options.ts";
 import { searchFile, searchIndex } from "./search.ts";
 import { alternatesOf, type Site } from "./site.ts";
+import { escapeHtml } from "./strings.ts";
 import { isLatin } from "./text.ts";
 import { accentOf, fontsOf, themeCss } from "./theme.ts";
 import {
