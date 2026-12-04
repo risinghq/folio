@@ -111,22 +111,62 @@
   text-wrap: balance;
 }
 
+/* Who wrote the page. The names go under the faces when they do not fit beside them. */
+.byline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 32px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--faint);
+}
+.byline > :last-child {
+  flex: 1 1 260px;
+}
+.byline p {
+  margin: 0;
+}
+.byline-faces {
+  display: flex;
+}
+.byline-faces > * {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  font-weight: 500;
+  color: var(--muted);
+  background: var(--raised);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.byline-faces > * + * {
+  margin-inline-start: -8px;
+}
+.byline-names {
+  color: var(--muted);
+}
+.byline-names > * {
+  display: inline-block;
+  color: var(--text);
+}
+.byline-names > a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .doc-footer {
   margin-top: 64px;
   font-size: 14px;
   color: var(--muted);
 }
-.doc-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 24px;
-  margin-bottom: 24px;
-}
 .doc-edit {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  margin-bottom: 24px;
   transition: color 0.15s;
 }
 .doc-edit:hover {
@@ -135,11 +175,6 @@
 .doc-edit .glyph {
   width: 16px;
   height: 16px;
-}
-.doc-updated {
-  margin: 0;
-  margin-inline-start: auto;
-  color: var(--faint);
 }
 
 @media (max-width: 1180px) {

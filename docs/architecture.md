@@ -9,7 +9,7 @@ then adds search and the [islands](islands.md).
   ask you for.
   - `docs/README.md` orders the pages.
   - `package.json` gives the title, version and links.
-  - The git history dates each page.
+  - The git history dates each page and names its authors.
 - **The build.** A Vite plugin renders every page, and the dev server renders
   with the same code.
   - Markdown becomes an article, with its callouts and figures.

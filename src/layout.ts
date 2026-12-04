@@ -1,3 +1,4 @@
+import { byline, type Credit } from "./credits.ts";
 import { glyph } from "./glyphs.ts";
 import { groupPages, type PageEntry } from "./manual.ts";
 import {
@@ -405,31 +406,16 @@ function pageActions(
   return `<div class="page-actions"><button class="copy-page" type="button" data-markdown="${markdown}">${glyph("copy")}<span>${escapeHtml(text.copyPage)}</span></button><button class="page-menu-toggle" type="button" popovertarget="page-menu" aria-label="${escapeHtml(text.morePage)}">${glyph("chevronDown")}</button><div class="menu page-menu" id="page-menu" popover><a href="${markdown}">${glyph("markdown")}${escapeHtml(text.viewMarkdown)}</a>${askLinks(markdownUrl, text)}</div></div>`;
 }
 
-function updatedLine(date: string | undefined, language: Language): string {
-  if (!date) return "";
-  const shown = new Intl.DateTimeFormat(language.code, {
-    dateStyle: "medium",
-    timeZone: "UTC",
-  }).format(new Date(`${date}T00:00:00Z`));
-  return `<p class="doc-updated">${escapeHtml(language.text.updated)} <time datetime="${date}">${shown}</time></p>`;
-}
-
-/** Where the page comes from: its source to edit and its last change. */
-function pageMeta(
-  editUrl: string | undefined,
-  updated: string | undefined,
-  language: Language,
-): string {
-  const edit = editUrl
-    ? `<a class="doc-edit" href="${escapeHtml(editUrl)}" rel="noreferrer">${glyph("pencil")}${escapeHtml(language.text.edit)}</a>`
+function editLink(url: string | undefined, text: Text): string {
+  return url
+    ? `<a class="doc-edit" href="${escapeHtml(url)}" rel="noreferrer">${glyph("pencil")}${escapeHtml(text.edit)}</a>`
     : "";
-  const meta = edit + updatedLine(updated, language);
-  return meta ? `<div class="doc-meta">${meta}</div>` : "";
 }
 
 export interface ManualPageInput extends PageInput {
   slug: string;
   page: RenderedPage;
+  credits?: Credit[];
   /** The date, `YYYY-MM-DD`, the page's file was last committed. */
   updated?: string;
 }
@@ -484,12 +470,14 @@ export function manualPage(input: ManualPageInput): string {
     ? undefined
     : repositoryFileUrl(options, "edit", `${source}.md`);
   const index = pages.findIndex((entry) => entry.slug === slug);
+  const commits = repositoryFileUrl(options, "commits", `${source}.md`);
   const main = `${inlineToc(page, text, lang)}
 <h1${lang}>${escapeHtml(page.title)}</h1>
+${byline(input.credits ?? [], input.updated, commits, language)}
 <article class="prose"${lang}>
 ${withoutOldIslands(page.html, input, text)}
 </article>
-<footer class="doc-footer">${pageMeta(editUrl, input.updated, language)}${index === -1 ? "" : pager(input, index)}</footer>`;
+<footer class="doc-footer">${editLink(editUrl, text)}${index === -1 ? "" : pager(input, index)}</footer>`;
   const author = { ...input, language: borrowed?.language ?? language };
   return document(
     {

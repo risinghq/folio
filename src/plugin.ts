@@ -7,6 +7,7 @@ import type { Plugin, ResolvedConfig, Rolldown, ViteDevServer } from "vite";
 
 import { agentFiles } from "./agents.ts";
 import { readCheckout } from "./checkout.ts";
+import { creditsOf } from "./credits.ts";
 import { cacheHeaders, vercelRoutes, writeVercelOutput } from "./hosts.ts";
 import { iconFiles, iconLinks, logoUri, readLogo, type Logo } from "./icons.ts";
 import { exportedIslands, missingIslands } from "./island-names.ts";
@@ -162,13 +163,13 @@ function speculationRules(base: string): string {
 /** The home page and every manual page of each language, for search engines. */
 function sitemap(sites: Site[]): string {
   const urls = sites
-    .flatMap(({ routes, folder, pages, updated }) =>
+    .flatMap(({ routes, folder, pages, history }) =>
       [
         [routes.home, `${folder}index.md`] as const,
         ...pages.map((p) => [routes.page(p.slug), `${p.slug}.md`] as const),
       ].map(([path, file]) => {
         const loc = `<loc>${escapeHtml(routes.absolute(path) ?? path)}</loc>`;
-        const date = updated.get(file);
+        const date = history.get(file)?.updated;
         return `<url>${loc}${date ? `<lastmod>${date}</lastmod>` : ""}</url>`;
       }),
     )
@@ -296,8 +297,11 @@ function renderRoute(
     return { status: 200, html: homePage({ ...found, home, description }) };
   }
   if (slug !== undefined && page) {
-    const updated = site.updated.get(`${borrowed?.origin ?? slug}.md`);
-    return { status: 200, html: manualPage({ ...found, slug, page, updated }) };
+    const file = site.history.get(`${borrowed?.origin ?? slug}.md`);
+    const credits = creditsOf(page.authors, file?.people ?? [], options);
+    const written = { credits, updated: file?.updated };
+    const html = manualPage({ ...found, ...written, slug, page });
+    return { status: 200, html };
   }
   if (slug !== undefined && absent !== undefined) {
     const html = absentPage({ ...shared, slug, title: absent });

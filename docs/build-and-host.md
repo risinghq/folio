@@ -106,7 +106,7 @@ jobs:
 
 `configure-pages` knows the site's address, so the same workflow works for
 `owner.github.io/repo` and for a custom domain. `fetch-depth: 0` fetches the
-history each page's last updated date comes from.
+history each page's date and authors come from.
 
 ## Vercel
 
