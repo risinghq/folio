@@ -1,70 +1,66 @@
-folio 0.1.0 is out.
+folio 0.2.0 is out.
 
-It comes one day after 0.0.2 and is the largest release so far. One change can
-stop your build: a link to a page that does not exist now fails it.
+It comes soon after 0.1.0 and lets a manual grow much larger. A few mistakes
+that used to pass now stop the build; they are under Breaking changes.
 
 ```sh
-bun add -d @risinghq/folio@0.1.0
+bun add -d @risinghq/folio@0.2.0
 ```
 
-A manual can now be in several languages and keep its older versions. Name them
-in `package.json`:
+Pages now credit the people who wrote them. folio reads the names from git, with
+co-authors and without bots. Give the build the full history (`fetch-depth: 0`
+on GitHub Actions) to see them.
 
-```json
-{
-  "folio": {
-    "languages": ["en", "es"],
-    "versions": { "1.x": "v1.9.0" }
-  }
-}
+The index can nest. A list inside an item folds under it in the sidebar, and a
+link to another folder's `README.md` opens a section with a sidebar of its own.
+A manual of 7,200 short pages builds in 13 seconds on a 4-core server.
+
+```md
+- [Routing](routing/index.md) `beta`
+  - [Dynamic routes](routing/dynamic.md)
+- [API](api/README.md)
 ```
 
-Spanish pages go in `docs/es/`, and the old version comes from the git tag, so
-there is no copy to keep. The menus in the header open the same page in another
-language or version. When that page does not exist there, the reader gets the
-original text or a link to the newest version that has it.
-[folio's own manual](https://opensource.rising.sh/folio/docs/es/getting-started)
-is in Spanish too.
+A page can pick a layout in its frontmatter. `layout: wide` gives its islands,
+tables and code the room of the right column, and `layout: home` opens a section
+like the home page does.
 
-Readers can search the whole manual with `/` or Ctrl+K. The search index loads
-only when they use it. Pages also show the date of their last commit.
+There are new blocks for a page: `::: tabs`, `::: steps`, `::: cards`,
+footnotes, and npm commands that also show for pnpm, yarn and bun.
+`<!-- include shared/note.md -->` shares text between pages, and
+`<!-- pages -->` lists the pages under this one. When you move a page, `aliases`
+in its frontmatter keeps the old address working.
 
-A `theme` option sets the accent color, the fonts and a stylesheet of your own.
-One accent color is enough: folio adjusts it for the light and the dark theme.
-
-`::: layers` draws a list as a stack of plates, for an architecture page. Code
-blocks can mark lines and sit in tabs with `::: code-group`.
-
-`folio build` writes what Vercel deploys, and `--url` sets the address for
-GitHub Pages. Files in `docs/public/` are served from the site's root. The rest
-is fixes and dependency updates.
+Islands are wider on a wide screen. The rest is tests and docs.
 
 ## Breaking changes
 
-A link to a path the site does not serve used to build. Now the build fails and
-names the page and the link:
-
-```text
-docs/getting-started.md: nothing to serve at /changelog
-```
-
-Fix the link, or add the file it points to:
+folio used to ignore `layout`, `aliases` and `authors` in frontmatter, and now
+it reads them. A `layout` other than `wide` or `home` stops the build. Remove it
+to get the normal page:
 
 ```md
-<!-- docs/getting-started.md -->
-
-[Changelog](/changelog)
+---
+layout: doc
+---
 ```
 
-```text
-docs/public/changelog.html
-```
+An alias is now the page's old path without `.md`. Write `old/page`;
+`/old/page/` stops the build.
 
-A project with its own Vite config puts the file in `public/`.
+An index that lists a page twice stops the build. Keep one of the two lines. Two
+pages with the same address stop it too, such as `api.md` and `api/index.md`,
+where one used to replace the other. Rename one of them.
+
+`::: tabs`, `::: steps` and `::: cards` used to stay as text. Now they stop the
+build when they do not hold [the list they need][format].
+
+[format]: https://opensource.rising.sh/folio/docs/format-a-page
 
 ## Known problems
 
 - folio does not tell you when a translation is older than its original.
+- Vercel clones only the last commits, so pages built there show no authors.
 
 ## What to do
 
