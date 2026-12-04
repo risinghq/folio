@@ -9,6 +9,7 @@ import {
 } from "./markdown.ts";
 import {
   repositoryFileUrl,
+  type NavLink,
   type ResolvedOptions,
   type Words,
 } from "./options.ts";
@@ -46,8 +47,16 @@ export interface VersionLink {
   has: boolean;
 }
 
+/** A header link, whose address opens as it is. */
+export interface HeaderLink extends NavLink {
+  /** Whether it opens the page the reader is on. */
+  current?: boolean;
+}
+
 export interface PageInput {
   options: ResolvedOptions;
+  /** The links of the `nav` option. */
+  nav?: HeaderLink[];
   routes: Routes;
   sections: Section[];
   assets: Assets;
@@ -244,24 +253,23 @@ function withoutOldIslands(html: string, input: PageInput, text: Text): string {
 }
 
 function header(input: PageInput, inManual: boolean): string {
-  const { options, routes, sections, assets } = input;
+  const { options, routes, sections, assets, nav = [] } = input;
   const { text } = input.language ?? english;
   const manual = `<a href="${routes.page(firstPage(sections))}"${inManual ? ' aria-current="true"' : ""}>${escapeHtml(text.manual)}</a>`;
-  const links = [
-    ...options.nav.map(({ text: words, href }) => ({
-      text: inLanguage(words, input),
-      href,
-    })),
+  const all: HeaderLink[] = [
+    ...nav,
     ...(options.npm
       ? [{ text: "npm", href: `https://www.npmjs.com/package/${options.npm}` }]
       : []),
     ...(options.repository
       ? [{ text: "GitHub", href: options.repository }]
       : []),
-  ]
+  ];
+  const links = all
     .map((link) => {
       const external = /^https?:/.test(link.href) ? ' rel="noreferrer"' : "";
-      return `<a href="${escapeHtml(link.href)}"${external}>${escapeHtml(link.text)}</a>`;
+      const current = link.current ? ' aria-current="page"' : "";
+      return `<a href="${escapeHtml(link.href)}"${external}${current}>${escapeHtml(inLanguage(link.text, input))}</a>`;
     })
     .join("");
   // The logo is the tab icon's file, so the browser fetches it once.
@@ -351,6 +359,10 @@ function editLink(url: string | undefined, text: Text): string {
 export interface ManualPageInput extends PageInput {
   slug: string;
   page: RenderedPage;
+  /** The page's file, relative to the docs folder. */
+  file: string;
+  /** Whether the page stands outside the manual, without its sidebar. */
+  alone?: boolean;
   credits?: Credit[];
   /** The date, `YYYY-MM-DD`, the page's file was last committed. */
   updated?: string;
@@ -392,29 +404,41 @@ ${aside}
 ${footer(input)}`;
 }
 
+/** A page only the header links to: its text, centred. */
+function aloneMain(page: RenderedPage, html: string, lang: string): string {
+  const wide = page.layout === "wide" ? " doc-alone-wide" : "";
+  return `<main id="content" class="doc doc-alone${wide}">
+<h1${lang}>${escapeHtml(page.title)}</h1>
+<article class="prose"${lang}>
+${html}
+</article>
+</main>`;
+}
+
 export function manualPage(input: ManualPageInput): string {
-  const { options, routes, slug, page, language = english } = input;
+  const { options, routes, slug, page, file, language = english } = input;
   const { text } = language;
   const borrowed = input.borrowed?.get(slug);
   const lang = borrowed ? ` ${written(borrowed.language)}` : "";
   const source = borrowed?.origin ?? slug;
   const editUrl = newerThan(input)
     ? undefined
-    : repositoryFileUrl(options, "edit", `${source}.md`);
-  const commits = repositoryFileUrl(options, "commits", `${source}.md`);
+    : repositoryFileUrl(options, "edit", file);
+  const commits = repositoryFileUrl(options, "commits", file);
+  const html = withoutOldIslands(page.html, input, text);
   const main = `${inlineToc(page, text, lang)}
 <h1${lang}>${escapeHtml(page.title)}</h1>
 ${byline(input.credits ?? [], input.updated, commits, language)}
 <article class="prose"${lang}>
-${withoutOldIslands(page.html, input, text)}
+${html}
 </article>
 <footer class="doc-footer">${editLink(editUrl, text)}${pager(input, slug)}</footer>`;
   const author = { ...input, language: borrowed?.language ?? language };
   const banner = notice(input, borrowed !== undefined);
   const body =
-    page.layout === "home"
-      ? `${header(input, true)}${banner}
-${homeMain(page, input, lang)}
+    input.alone || page.layout === "home"
+      ? `${header(input, !input.alone)}${banner}
+${page.layout === "home" ? homeMain(page, input, lang) : aloneMain(page, html, lang)}
 ${footer(input)}`
       : manualBody(input, {
           slug,

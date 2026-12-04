@@ -1,5 +1,5 @@
 import { resolveAsset, resolveLink } from "./links.ts";
-import { pagesIn } from "./manual.ts";
+import { pagesIn, type PageEntry } from "./manual.ts";
 import { islandComment, splitFrontmatter } from "./markdown.ts";
 import type { ResolvedOptions } from "./options.ts";
 import { rewriteMarkdown } from "./rewrite.ts";
@@ -106,27 +106,27 @@ export function agentFiles(site: Site, options: ResolvedOptions): AgentFile[] {
     files.push({ path: routes.markdown(), body: `${head}${body}${footer}` });
   }
 
+  const line = (page: Pick<PageEntry, "slug" | "title">) => {
+    const about = site.rendered.get(page.slug)?.summary;
+    const url = link(routes, routes.markdown(page.slug));
+    return `- [${page.title}](${url})${about ? `: ${about}` : ""}\n`;
+  };
   // One heading per group of the manual's indexes, as llmstxt.org lists files.
   const sections = site.sections
     .flatMap((section) =>
       section.groups.map((group) => {
-        const list = pagesIn(group.items)
-          .map((page) => {
-            const about = site.rendered.get(page.slug)?.summary;
-            const url = link(routes, routes.markdown(page.slug));
-            return `- [${page.title}](${url})${about ? `: ${about}` : ""}`;
-          })
-          .join("\n");
+        const list = pagesIn(group.items).map(line).join("");
         const names = [section.title, group.title].filter(Boolean);
         const heading = names.join(": ") || site.language.text.manual;
-        return list && `## ${heading}\n\n${list}\n\n`;
+        return list && `## ${heading}\n\n${list}\n`;
       }),
     )
     .join("");
+  const others = site.pages.filter(({ alone }) => alone).map(line);
   const title = `# ${options.title}\n\n${description ? `> ${description}\n\n` : ""}`;
   files.push({
     path: routes.llms,
-    body: `${title}${sections}## Optional\n\n- [Every page in one file](${link(routes, routes.llmsFull)})\n`,
+    body: `${title}${sections}## Optional\n\n${others.join("")}- [Every page in one file](${link(routes, routes.llmsFull)})\n`,
   });
   files.push({
     path: routes.llmsFull,

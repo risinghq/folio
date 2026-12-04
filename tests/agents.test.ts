@@ -130,7 +130,12 @@ describe("Markdown for agents", () => {
       .filter((token): token is Tokens.Heading => token.type === "heading")
       .filter((token) => token.depth === 1)
       .map((token) => token.text);
-    expect(titles).toEqual(["Fixture", "Getting started", "`createThing`"]);
+    expect(titles).toEqual([
+      "Fixture",
+      "Getting started",
+      "`createThing`",
+      "Contributing",
+    ]);
   });
 
   it("writes a page in a folder with its own frontmatter replaced and its links resolved", () => {

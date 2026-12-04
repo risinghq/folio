@@ -32,6 +32,7 @@ beforeAll(async () => {
         title: "Fixture",
         repository: "https://github.com/o/r",
         islands: "src/islands.ts",
+        nav: [{ text: "Showcase", href: "showcase.md" }],
       }),
     ],
   });
@@ -80,9 +81,34 @@ describe("build", () => {
       "create-thing",
       "Guide",
       "guide/writing",
+      "contributing",
     ]);
     expect(html).toContain(
       "https://github.com/o/r/edit/master/tests/fixture/docs/guide/writing.md",
+    );
+  });
+
+  it("serves a file the index lists from outside the docs folder", () => {
+    const html = read("docs/contributing.html");
+    expect(html).toContain(
+      '<a href="/site/docs/getting-started">the start</a>',
+    );
+    for (const file of [
+      "blob/master/tests/fixture/vite.config.ts",
+      "edit/master/tests/fixture/CONTRIBUTING.md",
+    ])
+      expect(html).toContain(`href="https://github.com/o/r/${file}"`);
+  });
+
+  it("stands a page only the header links outside the manual", () => {
+    const html = read("docs/showcase.html");
+    expect(html).toContain(
+      '<a href="/site/docs/showcase" aria-current="page">Showcase</a>',
+    );
+    for (const part of ['class="sidebar"', 'rel="prev"', 'class="doc-footer"'])
+      expect(html).not.toContain(part);
+    expect(read("docs/getting-started.html")).toContain(
+      '<a href="/site/docs/showcase">Showcase</a>',
     );
   });
 

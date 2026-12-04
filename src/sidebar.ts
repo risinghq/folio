@@ -52,7 +52,7 @@ function untranslatedList(
   current: string,
 ): string {
   const own = [...borrowed.values()].filter(
-    ({ slug }) => sectionOf(sections, slug) === section,
+    ({ slug, alone }) => !alone && sectionOf(sections, slug) === section,
   );
   const number = isNested(section) ? "" : '<span class="num"></span>';
   return [...Map.groupBy(own, (page) => page.language)]

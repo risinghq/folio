@@ -1,11 +1,16 @@
 /*
  * A manual page: the sidebar, the content column and the rail. Text keeps to
- * the measure. An island takes the rest of the column too. A wide page has no
- * rail, and its tables, code and cards take the column as well.
+ * the measure. An island may take a little more. A wide page has no rail, and
+ * its islands, tables, code and cards share one wider edge. A page outside the
+ * manual is the content column alone.
  */
 
-.doc-layout {
+.doc-layout,
+.doc-alone {
   --measure: 668px;
+  --wide: 960px;
+}
+.doc-layout {
   display: grid;
   grid-template-columns: 280px minmax(0, 1fr) 240px;
 }
@@ -23,10 +28,21 @@
   max-width: var(--measure);
 }
 .doc > .prose > .island {
-  max-width: 1080px;
+  max-width: 880px;
 }
-.doc-wide > .doc > .prose > :is(.island, .table, .code, .code-group, .cards) {
-  max-width: 1200px;
+:is(.doc-wide > .doc, .doc-alone-wide)
+  > .prose
+  > :is(.island, .table, .code, .code-group, .cards) {
+  max-width: var(--wide);
+}
+.doc-alone {
+  box-sizing: content-box;
+  max-width: var(--measure);
+  padding-inline: var(--gutter);
+  margin-inline: auto;
+}
+.doc-alone-wide {
+  max-width: var(--wide);
 }
 .doc-head {
   display: flex;
@@ -188,17 +204,21 @@
   .doc-layout {
     grid-template-columns: 260px minmax(0, 1fr);
   }
-  .doc {
+  .doc-layout > .doc {
     padding-inline: 48px;
   }
 }
 
 @media (max-width: 820px) {
-  .doc-layout {
+  .doc-layout,
+  .doc-alone {
     --measure: none;
+  }
+  .doc-layout {
     display: block;
   }
-  .doc {
+  .doc-layout > .doc,
+  .doc-alone {
     padding: 24px var(--gutter) 64px;
   }
   .crumb {

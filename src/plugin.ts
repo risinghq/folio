@@ -23,7 +23,7 @@ import {
   type ResolvedOptions,
 } from "./options.ts";
 import { searchFile, searchIndex } from "./search.ts";
-import { alternatesOf, type Site } from "./site.ts";
+import { alternatesOf, fileOf, type Site } from "./site.ts";
 import { escapeHtml } from "./strings.ts";
 import { isLatin } from "./text.ts";
 import { accentOf, fontsOf, themeCss } from "./theme.ts";
@@ -32,6 +32,7 @@ import {
   canonicalOf,
   loadCurrent,
   loadVersions,
+  navOf,
   pageAt,
   versionsOf,
   type Edition,
@@ -169,7 +170,7 @@ function sitemap(sites: Site[]): string {
     .flatMap(({ routes, folder, pages, history }) =>
       [
         [routes.home, `${folder}index.md`] as const,
-        ...pages.map((p) => [routes.page(p.slug), `${p.slug}.md`] as const),
+        ...pages.map((p) => [routes.page(p.slug), fileOf(p)] as const),
       ].map(([path, file]) => {
         const loc = `<loc>${escapeHtml(routes.absolute(path) ?? path)}</loc>`;
         const date = history.get(file)?.updated;
@@ -314,6 +315,7 @@ function renderRoute(
   const known = slug ?? absent;
   const shared = {
     options,
+    nav: navOf(editions, site, options, known),
     routes: site.routes,
     sections: site.sections,
     language: site.language,
@@ -332,10 +334,18 @@ function renderRoute(
     return { status: 200, html: homePage({ ...found, home, description }) };
   }
   if (slug !== undefined && page) {
-    const file = site.history.get(`${borrowed?.origin ?? slug}.md`);
-    const credits = creditsOf(page.authors, file?.people ?? [], options);
-    const written = { credits, updated: file?.updated };
-    const html = manualPage({ ...found, ...written, slug, page });
+    const entry = borrowed ?? site.pages.find((each) => each.slug === slug);
+    const file = fileOf({ slug: borrowed?.origin ?? slug, file: entry?.file });
+    const history = site.history.get(file);
+    const html = manualPage({
+      ...found,
+      slug,
+      page,
+      file,
+      alone: entry?.alone,
+      credits: creditsOf(page.authors, history?.people ?? [], options),
+      updated: options.updated ? history?.updated : undefined,
+    });
     return { status: 200, html };
   }
   if (absent !== undefined) {
@@ -361,9 +371,10 @@ function agentPath(path: string, base: string): boolean {
 
 /** The home page and every manual page, by source file. */
 function pagesByFile(site: Site, docs: string): [string, RenderedPage][] {
-  const pages = [...site.rendered].map(
-    ([slug, page]): [string, RenderedPage] => [join(docs, `${slug}.md`), page],
-  );
+  const pages = site.pages.flatMap((entry): [string, RenderedPage][] => {
+    const page = site.rendered.get(entry.slug);
+    return page ? [[join(docs, fileOf(entry)), page]] : [];
+  });
   return site.home
     ? [...pages, [join(docs, site.folder, "index.md"), site.home]]
     : pages;
@@ -421,6 +432,9 @@ export function folio(input: FolioOptions = {}): Plugin {
     return [current, ...older];
   }
 
+  /** The pages' files outside the docs folder, which the server watches too. */
+  const outerFiles = new Set<string>();
+
   async function serve(
     server: ViteDevServer,
     url: string,
@@ -441,6 +455,12 @@ export function folio(input: FolioOptions = {}): Plugin {
       path.startsWith(config.base) && path.endsWith("/search.json");
     if (!route && !wanted && !search) return null;
     const editions = await loadEditions();
+    for (const { file } of editions[0].sites.flatMap(({ pages }) => pages)) {
+      const outer = file && join(config.root, options.docs, file);
+      if (!outer || outerFiles.has(outer)) continue;
+      outerFiles.add(outer);
+      server.watcher.add(outer);
+    }
     const searched = editions
       .flatMap(({ sites }) => sites)
       .find(({ routes }) => routes.search === path);
@@ -517,7 +537,8 @@ export function folio(input: FolioOptions = {}): Plugin {
       const docs = join(config.root, options.docs);
       server.watcher.add(docs);
       server.watcher.on("all", (_, file) => {
-        if (file.startsWith(docs)) server.ws.send({ type: "full-reload" });
+        if (file.startsWith(docs) || outerFiles.has(file))
+          server.ws.send({ type: "full-reload" });
       });
       server.middlewares.use(async (req, res, next) => {
         if (req.method !== "GET" || !req.url) return next();

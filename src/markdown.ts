@@ -47,8 +47,8 @@ export interface RenderedPage {
   files: string[];
   /** The links that work only if the site serves `path`, as the page writes them. */
   siteLinks: { href: string; path: string }[];
-  /** Who the frontmatter says wrote the page. */
-  authors: string[];
+  /** Who the frontmatter says wrote the page. `false` credits nobody. */
+  authors: string[] | false;
   layout?: Layout;
 }
 
@@ -358,7 +358,7 @@ export async function renderPage(
     islands,
     files,
     siteLinks,
-    authors: listOf(fields.authors),
+    authors: fields.authors !== "false" && listOf(fields.authors),
     ...(layout && { layout }),
   };
 }

@@ -25,11 +25,11 @@ function onGitHub(login: string, id?: string): Author {
  * committed to its file.
  */
 export function creditsOf(
-  named: string[],
+  named: string[] | false,
   people: Person[],
   { authors, repository }: Pick<ResolvedOptions, "authors" | "repository">,
 ): Credit[] {
-  if (authors === false) return [];
+  if (authors === false || named === false) return [];
   const committers = people.map(({ name, email }) => {
     const [, id, login] = githubAddress.exec(email) ?? [];
     const account = login ? onGitHub(login, id) : {};

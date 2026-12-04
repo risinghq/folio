@@ -88,6 +88,7 @@ describe("a site with an address", () => {
       `${origin}/site/docs/getting-started`,
       `${origin}/site/docs/create-thing`,
       `${origin}/site/docs/guide/writing`,
+      `${origin}/site/docs/contributing`,
     ]);
   }, 60_000);
 
@@ -238,6 +239,7 @@ describe("a page whose site has no address", () => {
       routes: routesFor("/"),
       sections: [],
       slug: "start",
+      file: "start.md",
       page: {
         title: "Start",
         summary: "How to start.",

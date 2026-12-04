@@ -37,6 +37,16 @@ another site, and a code span after any link is its badge:
 - [Changelog](https://example.com/changelog)
 ```
 
+The index can also list a markdown file from outside the folder, such as the
+repository's contributing guide. Its name in lowercase is its address, so this
+one opens at `docs/contributing`:
+
+```md
+- [Contributing](../CONTRIBUTING.md)
+```
+
+The file stays where GitHub looks for it, and its links work in both places.
+
 ## Sections
 
 An item that links to another folder's `README.md` opens a section. That file is
@@ -82,8 +92,21 @@ A page looks like this one unless its frontmatter names another layout:
 
 | `layout` | The page                                                                                                                                 |
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `wide`   | gives its islands, tables, code and cards the room of the right rail. Its contents fold into the top. Use it for a showcase.             |
+| `wide`   | gives its islands, tables, code and cards more width. Its contents fold into the top.                                                    |
 | `home`   | drops the sidebar and the contents, like [the home page](#the-home-page), and a line of links becomes buttons. Use it to open a section. |
+
+## A page outside the manual
+
+A showcase or a changelog reads better on its own. Leave it out of `README.md`
+and link it from the header with [`nav`](options.md):
+
+```json
+"nav": [{ "text": "Showcase", "href": "showcase.md" }]
+```
+
+The page opens at `docs/showcase`, without the sidebar, the authors or the links
+to the next page. Search finds it. With `layout: wide`, its demos get more
+width.
 
 ## Move a page
 
@@ -123,7 +146,9 @@ authors: Ana, octocat
 ---
 ```
 
-`authors: false` in the options names nobody on any page.
+For a cleaner page, `authors: false` in its frontmatter names nobody. In the
+[options](options.md), `authors: false` does that for every page, and
+`updated: false` hides the dates.
 
 ## Search
 
