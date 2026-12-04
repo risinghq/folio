@@ -62,6 +62,21 @@ describe("the built site in a browser", () => {
     await page.setViewportSize({ width: 1280, height: 720 });
   });
 
+  it("gives an island the column beside the text, and the text's width on a phone", async () => {
+    const widths = async (width: number) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(`${url}docs/getting-started`);
+      const text = await page.locator(".prose > p").first().boundingBox();
+      const island = await page.locator(".prose > .island").boundingBox();
+      return { text: text!.width, island: island!.width };
+    };
+    const wide = await widths(1600);
+    expect(wide.island).toBeGreaterThan(wide.text + 200);
+    const narrow = await widths(390);
+    expect(narrow.island).toBe(narrow.text);
+    await page.setViewportSize({ width: 1280, height: 720 });
+  });
+
   it("keeps the article's styles out of an island", async () => {
     await page.goto(`${url}docs/getting-started`);
     const island = page.locator(".prose [data-island=counter]");
