@@ -86,6 +86,11 @@ describe("a link", () => {
     }
   });
 
+  it("opens an image from the docs folder when its path starts with a slash", async () => {
+    const { html } = await buildWith("![Shot](/shot.svg)");
+    expect(html).toContain('src="/base/docs/shot.svg"');
+  });
+
   it("opens an unlisted page on the repository's host", async () => {
     const { html } = await buildWith(
       "[Draft](../draft.md)",
@@ -93,6 +98,14 @@ describe("a link", () => {
     );
     expect(html).toMatch(
       /href="https:\/\/github\.com\/o\/r\/blob\/.*draft\.md"/,
+    );
+  });
+});
+
+describe("a page that cannot render", () => {
+  it("is named in the build's error", async () => {
+    await expect(buildWith("::: steps\n\nText.\n\n:::")).rejects.toThrow(
+      /guide\/deep\.md: .*numbered list/,
     );
   });
 });

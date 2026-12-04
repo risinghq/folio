@@ -115,6 +115,25 @@ function readImageSize(
   return { width, height };
 }
 
+/** Renders every page, or throws one error that lists each page that fails. */
+async function renderAll(
+  sources: Map<string, string>,
+  render: (source: string, slug: string) => Promise<RenderedPage>,
+): Promise<Map<string, RenderedPage>> {
+  const failures: string[] = [];
+  const pages = await Array.fromAsync(sources, async ([slug, source]) => {
+    try {
+      return [[slug, await render(source, slug)] as const];
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      failures.push(`${slug}.md: ${message.replace(/^folio: /, "")}`);
+      return [];
+    }
+  });
+  if (failures.length > 0) throw new Error(`folio: ${failures.join("\n")}`);
+  return new Map(pages.flat());
+}
+
 const folderOf = (code: string) => `${code.toLowerCase()}/`;
 
 export function hasFolder(dir: string, code: string): boolean {
@@ -430,13 +449,8 @@ export async function loadSites(
       text: language.text,
       imageSize: (file: string) => readImageSize(dir, file, options.docs),
     };
-    const rendered = new Map(
-      await Promise.all(
-        [...sources].map(
-          async ([slug, source]) =>
-            [slug, await renderPage(source, { ...context, slug })] as const,
-        ),
-      ),
+    const rendered = await renderAll(sources, (source, slug) =>
+      renderPage(source, { ...context, slug }),
     );
     const borrowed = new Map(
       await Promise.all(
@@ -451,14 +465,15 @@ export async function loadSites(
         }),
       ),
     );
-    const home =
-      homeSource === undefined
-        ? undefined
-        : await renderPage(homeSource, {
-            ...context,
-            slug: posix.join(folder, "index"),
-            actions: true,
-          });
+    const homeSlug = posix.join(folder, "index");
+    const homes = new Map(
+      homeSource === undefined ? [] : [[homeSlug, homeSource]],
+    );
+    const home = (
+      await renderAll(homes, (source, slug) =>
+        renderPage(source, { ...context, slug, actions: true }),
+      )
+    ).get(homeSlug);
     const shown = [
       ...rendered.values(),
       ...[...borrowed.values()].map(({ page }) => page),

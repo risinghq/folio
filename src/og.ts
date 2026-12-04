@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { Resvg } from "@resvg/resvg-js";
 import satori from "satori";
 
+import type { Logo } from "./icons.ts";
 import { palettes, type Palette } from "./theme.ts";
 
 const require = createRequire(import.meta.url);
@@ -17,7 +18,7 @@ export interface Card {
   /** The site's address without its scheme, in the card's footer. */
   host?: string;
   /** The project's logo, drawn in place of the accent square. */
-  logo?: { src: string; width: number; height: number };
+  logo?: Logo & { src: string };
 }
 
 interface Node {
@@ -140,5 +141,8 @@ export async function renderCard(
     ...cardSize,
     fonts: await loadFonts(),
   });
-  return new Resvg(svg).render().asPng();
+  // satori draws the card's words as paths, so only a logo can need a font. The
+  // system's fonts take longer to load than the card takes to draw.
+  const loadSystemFonts = card.logo?.svg.includes("<text") ?? false;
+  return new Resvg(svg, { font: { loadSystemFonts } }).render().asPng();
 }

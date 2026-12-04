@@ -159,7 +159,7 @@ text. A word matches from its start and through a small typo. The search reads
 the text a reader sees, code included.
 
 The search loads when the reader first reaches for it, so a page costs nothing
-extra until then.
+extra until then. It then downloads about 1.5 KB for each page of the manual.
 
 ## The home page
 
@@ -190,11 +190,12 @@ An image whose path is inside the docs folder is served with the site:
 ![The settings panel](images/settings.png)
 ```
 
-The path is relative to the page, stays inside the docs folder, and ends in
-`.png`, `.jpg`, `.jpeg`, `.gif`, `.svg`, `.webp` or `.avif`. The build copies
-only the images a page shows, and fails when one is missing. Each `<img>`
-carries the file's width and height, so the page does not move when it loads. An
-image with an `http` or `https` address stays as written.
+The path is relative to the page, or to the docs folder when it starts with `/`.
+It stays inside the docs folder and ends in `.png`, `.jpg`, `.jpeg`, `.gif`,
+`.svg`, `.webp` or `.avif`. The build copies only the images a page shows, and
+fails when one is missing. Each `<img>` carries the file's width and height, so
+the page does not move when it loads. An image with an `http` or `https` address
+stays as written.
 
 ## Public files
 

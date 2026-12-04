@@ -165,7 +165,8 @@ comienzo y aunque tenga un pequeño error. La búsqueda cubre el texto que ve el
 lector, incluido el código.
 
 La búsqueda se carga cuando el lector la usa por primera vez. Hasta entonces, la
-página no descarga nada de más.
+página no descarga nada de más. Al usarla, descarga cerca de 1,5 KB por cada
+página del manual.
 
 ## La página de inicio
 
@@ -196,12 +197,12 @@ Una imagen que está dentro de la carpeta del manual se publica con el sitio:
 ![El panel de ajustes](images/settings.png)
 ```
 
-La ruta parte de la página, no sale de la carpeta del manual y termina en
-`.png`, `.jpg`, `.jpeg`, `.gif`, `.svg`, `.webp` o `.avif`. El sitio solo copia
-las imágenes que muestra alguna página, y la generación falla si falta una. Cada
-`<img>` lleva el ancho y el alto del archivo, así que la página no se mueve
-cuando carga. Una imagen con dirección `http` o `https` queda como la
-escribiste.
+La ruta parte de la página, o de la carpeta del manual si empieza con `/`. No
+sale de la carpeta del manual y termina en `.png`, `.jpg`, `.jpeg`, `.gif`,
+`.svg`, `.webp` o `.avif`. El sitio solo copia las imágenes que muestra alguna
+página, y la generación falla si falta una. Cada `<img>` lleva el ancho y el
+alto del archivo, así que la página no se mueve cuando carga. Una imagen con
+dirección `http` o `https` queda como la escribiste.
 
 ## Archivos públicos
 
