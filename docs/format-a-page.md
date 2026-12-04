@@ -244,11 +244,11 @@ it. The notes go at the end of the page, numbered in the order the text cites
 them.
 
 ```md
-The build takes 4 seconds.[^build]
+The build takes 13 seconds.[^build]
 
-[^build]: Measured with 7,200 pages.
+[^build]: Measured with 7,200 pages on 4 cores.
 ```
 
-The build takes 4 seconds.[^build]
+The build takes 13 seconds.[^build]
 
-[^build]: Measured with 7,200 pages.
+[^build]: Measured with 7,200 pages on 4 cores.

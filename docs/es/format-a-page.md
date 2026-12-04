@@ -251,11 +251,11 @@ escribe. Las notas van al final de la página, numeradas en el orden en que el
 texto las cita.
 
 ```md
-La generación toma 4 segundos.[^medida]
+La generación toma 13 segundos.[^medida]
 
-[^medida]: Medida con 7200 páginas.
+[^medida]: Medida con 7200 páginas y 4 núcleos.
 ```
 
-La generación toma 4 segundos.[^medida]
+La generación toma 13 segundos.[^medida]
 
-[^medida]: Medida con 7200 páginas.
+[^medida]: Medida con 7200 páginas y 4 núcleos.

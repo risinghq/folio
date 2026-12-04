@@ -13,7 +13,7 @@ on GitHub Actions) to see them.
 
 The index can nest. A list inside an item folds under it in the sidebar, and a
 link to another folder's `README.md` opens a section with a sidebar of its own.
-I measured a manual of 7,200 short pages: it builds in 4.4 seconds.
+A manual of 7,200 short pages builds in 13 seconds on a 4-core server.
 
 ```md
 - [Routing](routing/index.md) `beta`
