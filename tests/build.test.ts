@@ -112,11 +112,17 @@ describe("build", () => {
     );
   });
 
-  it("links the header to the npm package the site documents", () => {
-    // The fixture has no package.json, so folio's own is the nearest.
-    expect(read("index.html")).toContain(
-      '<a href="https://www.npmjs.com/package/@risinghq/folio" rel="noreferrer">npm</a>',
-    );
+  it("links the header to the package and repository the site documents", () => {
+    const links = [
+      ...read("index.html").matchAll(
+        /class="icon-button" href="([^"]+)"[^>]* aria-label="([^"]+)"/g,
+      ),
+    ].map(([, href, label]) => [label, href]);
+    expect(links).toEqual([
+      // The fixture has no package.json, so folio's own is the nearest.
+      ["npm", "https://www.npmjs.com/package/@risinghq/folio"],
+      ["GitHub", "https://github.com/o/r"],
+    ]);
   });
 
   it("links the built script and stylesheet under the base", () => {

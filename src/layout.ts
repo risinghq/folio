@@ -13,6 +13,7 @@ import {
   type ResolvedOptions,
   type Words,
 } from "./options.ts";
+import { projectIcons, projectRows } from "./project-links.ts";
 import type { Routes } from "./routes.ts";
 import { breadcrumb, menuBar, pager, sidebar, written } from "./sidebar.ts";
 import type { Borrowed } from "./site.ts";
@@ -199,7 +200,7 @@ function languageMenu(input: PageInput, text: Text): string {
       return `<a href="${url}" lang="${code}" hreflang="${code}"${current}>${escapeHtml(name)}</a>`;
     })
     .join("");
-  return `<button class="menu-toggle" type="button" popovertarget="_languages" aria-label="${escapeHtml(text.language)}">${glyph("language")}</button><div class="menu language-menu" id="_languages" popover>${links}</div>`;
+  return `<button class="icon-button" type="button" popovertarget="_languages" aria-label="${escapeHtml(text.language)}">${glyph("language")}</button><div class="menu language-menu" id="_languages" popover>${links}</div>`;
 }
 
 /** The version beside the brand. With older ones to read, it opens a menu of them. */
@@ -259,16 +260,7 @@ function header(input: PageInput, inManual: boolean): string {
   const { text } = input.language ?? english;
   const site = escapeHtml(text.site);
   const manual = `<a href="${routes.page(firstPage(sections))}"${inManual ? ' aria-current="true"' : ""}>${escapeHtml(text.manual)}</a>`;
-  const all: HeaderLink[] = [
-    ...nav,
-    ...(options.npm
-      ? [{ text: "npm", href: `https://www.npmjs.com/package/${options.npm}` }]
-      : []),
-    ...(options.repository
-      ? [{ text: "GitHub", href: options.repository }]
-      : []),
-  ];
-  const links = all
+  const links = nav
     .map((link) => {
       const external = /^https?:/.test(link.href) ? ' rel="noreferrer"' : "";
       const current = link.current ? ' aria-current="page"' : "";
@@ -283,8 +275,8 @@ function header(input: PageInput, inManual: boolean): string {
 <header class="site-header">
 <a class="brand" href="${routes.home}">${mark}${escapeHtml(options.title)}</a>${versionMenu(input, text)}
 <nav class="site-nav" aria-label="${site}">${manual}${links}</nav>
-${searchButton(assets, text)}${languageMenu(input, text)}<button class="theme-toggle" type="button" aria-label="${escapeHtml(text.theme)}"></button>
-<button class="menu-toggle site-toggle" type="button" popovertarget="_site" aria-label="${site}">${glyph("dots")}</button><nav class="menu site-menu" id="_site" aria-label="${site}" popover>${manual}${links}</nav>
+${searchButton(assets, text)}${projectIcons(options)}${languageMenu(input, text)}<button class="icon-button theme-toggle" type="button" aria-label="${escapeHtml(text.theme)}"></button>
+<button class="icon-button site-toggle" type="button" popovertarget="_site" aria-label="${site}">${glyph("dots")}</button><nav class="menu site-menu" id="_site" aria-label="${site}" popover>${manual}${links}${projectRows(options)}</nav>
 </header>`;
 }
 

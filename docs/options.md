@@ -24,7 +24,7 @@ A project with its own Vite config passes the same object to the plugin,
 | `description` | `description`             | The home page's meta description.                                                                                                      |
 | `logo`        | the accent square         | An SVG file, relative to the Vite root: the brand mark, card mark and tab icons.                                                       |
 | `theme`       | folio's own               | The accent color, fonts and stylesheet. See [Theme](theme.md).                                                                         |
-| `repository`  | `repository`, or `origin` | The repository's address. Adds the GitHub link and Edit this page.                                                                     |
+| `repository`  | `repository`, or `origin` | The repository's address. Adds its icon to the header, and Edit this page.                                                             |
 | `npm`         | `name`, unless `private`  | The npm package the header links. `false` links none.                                                                                  |
 | `package`     | —                         | The documented package's folder, relative to the Vite root. See below.                                                                 |
 | `docs`        | `"docs"`                  | The manual's folder, relative to the Vite root.                                                                                        |

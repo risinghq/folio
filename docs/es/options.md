@@ -24,7 +24,7 @@ Un proyecto con su propia configuración de Vite pasa el mismo objeto al plugin,
 | `description` | `description`              | La descripción de la página de inicio para los buscadores.                                                                                                  |
 | `logo`        | el cuadrado de acento      | Un archivo SVG, desde la raíz de Vite: la marca del encabezado, de las tarjetas y de la pestaña.                                                            |
 | `theme`       | el de folio                | El color de acento, las fuentes y la hoja de estilos. Consulta [Tema](theme.md).                                                                            |
-| `repository`  | `repository`, o `origin`   | La dirección del repositorio. Agrega el enlace a GitHub y Editar esta página.                                                                               |
+| `repository`  | `repository`, o `origin`   | La dirección del repositorio. Agrega su icono al encabezado y Editar esta página.                                                                           |
 | `npm`         | `name`, si no es `private` | El paquete de npm que enlaza el encabezado. `false` no enlaza ninguno.                                                                                      |
 | `package`     | ninguno                    | La carpeta del paquete documentado, desde la raíz de Vite. Se explica más abajo.                                                                            |
 | `docs`        | `"docs"`                   | La carpeta del manual, desde la raíz de Vite.                                                                                                               |
