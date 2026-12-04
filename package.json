@@ -1,6 +1,6 @@
 {
   "name": "@risinghq/folio",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "A documentation site from a repository's docs folder, built with Vite and Solid.",
   "homepage": "https://opensource.rising.sh/folio/",
   "license": "MIT",
