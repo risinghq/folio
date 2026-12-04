@@ -33,7 +33,12 @@ export default defineConfig({
       docs: "../docs",
       islands: "src/islands.ts",
       languages: ["en", "es"],
-      versions: { "0.1.0": "v0.1.0", "0.0.2": "v0.0.2", "0.0.1": "v0.0.1" },
+      versions: {
+        "0.2.0": "v0.2.0",
+        "0.1.0": "v0.1.0",
+        "0.0.2": "v0.0.2",
+        "0.0.1": "v0.0.1",
+      },
     }),
   ],
 });
