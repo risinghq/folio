@@ -162,13 +162,15 @@ function writers([name = "", email = "", ...trailers]: string[]): Person[] {
 }
 
 /**
- * The history up to `ref` of each file under `dir`, keyed by its path inside
- * `dir`. A renamed file keeps its history. A shallow clone has lost most
- * commits, so it gives none rather than credit every file to the last one.
+ * The history up to `ref` of each file under `dir`, or of the one at `only`,
+ * keyed by its path inside `dir`. A renamed file keeps its history. A shallow
+ * clone has lost most commits, so it gives none rather than credit every file to
+ * the last one.
  */
 export function fileHistory(
   dir: string,
   ref = "HEAD",
+  only = ".",
 ): Map<string, FileHistory> {
   if (isShallow(dir)) return new Map();
   const trailers = "%(trailers:key=Co-authored-by,valueonly,separator=%x1f)";
@@ -176,7 +178,7 @@ export function fileHistory(
     dir,
     ...["-c", "core.quotePath=false", "log", "--name-status", "--find-renames"],
     ...[`--format=%x00%cs%x1f%aN%x1f%aE%x1f${trailers}`, "--relative"],
-    ...[ref, "--", "."],
+    ...[ref, "--", only],
   );
   const identify = peopleIndex();
   const files = new Map<

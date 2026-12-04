@@ -6,3 +6,4 @@
 ## Guide
 
 - [Writing pages](guide/writing.md)
+- [Contributing](../CONTRIBUTING.md)

@@ -51,7 +51,6 @@ describe("readManual", () => {
   });
 
   it.each([
-    ["a link out of the docs folder", "- [Up](../up.md)", "does not link"],
     ["an item without a link or a list", "- Words", "does not link"],
     ["a page listed twice", "- [A](a.md)\n- [B](a.md)", "lists a.md twice"],
     [

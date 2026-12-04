@@ -7,6 +7,10 @@ export interface PageEntry {
   /** The page's path in the docs folder without `.md`, such as `guide/start`. */
   slug: string;
   title: string;
+  /** The file it is written in, when that is outside the docs folder. */
+  file?: string;
+  /** Whether only the header links to it, so it has no place in a sidebar. */
+  alone?: boolean;
 }
 
 /** A line of the sidebar: a page, a link, a section or the name of its own list. */
@@ -42,11 +46,32 @@ export interface IndexReader {
   /** An index's markdown. */
   read: (file: string) => string;
   /** A page's title, or none to leave the page out. */
-  title?: (slug: string, title: string) => string | undefined;
+  title?: (page: PageEntry) => string | undefined;
+  /** Whether the indexes are the docs folder's, read for a language's folder. */
+  follows?: boolean;
 }
 
 /** A link to a file: lowercase folders and a file name, joined by `/`, then `.md`. */
-const fileLink = /^(?:\.\/)?((?:[a-z0-9-]+\/)*)(README|[a-z0-9-]+)\.md$/;
+const fileLink = /^(?:\.\/)?(?:[a-z0-9-]+\/)*(?:README|[a-z0-9-]+)\.md$/;
+
+/** A link that climbs out of its folder to a file, such as `../CONTRIBUTING.md`. */
+const outerLink = /^(?:\.\.\/)+(?:[\w.-]+\/)*([\w-]+)\.md$/;
+
+/**
+ * The page in folder `at` that a link opens, or none. The link is written in
+ * folder `from`. A file outside the docs folder becomes a page of `at`.
+ */
+export function linkedPage(
+  href: string,
+  at = "",
+  from = at,
+): Omit<PageEntry, "title"> | undefined {
+  if (fileLink.test(href)) return { slug: posix.join(at, href.slice(0, -3)) };
+  const [, name] = outerLink.exec(href) ?? [];
+  const file = posix.join(from, href);
+  if (!name || !file.startsWith("../")) return undefined;
+  return { slug: at + name.toLowerCase().replaceAll("_", "-"), file };
+}
 
 const plain = (text: string) => text.replaceAll("`", "").trim();
 
@@ -75,13 +100,13 @@ function partsOf(item: Tokens.ListItem) {
 
 /**
  * The sections of a manual, in order, from the index in `folder`. Each item of
- * an index's lists links to a page, to another site, or to the `README.md` of
- * a folder, which starts a section. A list inside an item belongs to it, and a
+ * an index's lists links to a page, to a Markdown file outside the docs folder,
+ * to another site, or to a folder's `README.md`, which starts a section. A list inside an item belongs to it, and a
  * heading names the lists below it. A page no index lists is not part of the
  * site, and a section without pages is left out.
  */
 export function readManual(
-  { read, title: titleOf = (_, title) => title }: IndexReader,
+  { read, title: titleOf = ({ title }) => title, follows }: IndexReader,
   folder = "",
   docs = "docs",
 ): Section[] {
@@ -116,23 +141,27 @@ export function readManual(
       if (!link && lists.length > 0) return branch(readLists());
       if (link && /^https?:/.test(link.href))
         return [{ title: name, badge, href: link.href, items: readLists() }];
-      const [, path = "", page] = fileLink.exec(link?.href ?? "") ?? [];
+      const from = follows ? at.slice(folder.length) : at;
+      const page = linkedPage(link?.href ?? "", at, from);
       if (!page)
         throw new Error(`${source}: "${item.text}" does not link to a page`);
-      const slug = `${at}${path}${page}`;
+      const { slug } = page;
       claim(slug, source);
 
-      if (page === "README") {
-        const opened = readSection(`${at}${path}`, name);
+      if (posix.basename(slug) === "README") {
+        const opens = slug.slice(0, -"README".length);
+        const opened = readSection(opens, name);
         inner.push(...opened);
         if (opened.every(({ pages }) => pages.length === 0))
           return branch(readLists());
-        const items = readLists();
-        return [{ title: name, badge, section: `${at}${path}`, items }];
+        return [{ title: name, badge, section: opens, items: readLists() }];
       }
-      const own = titleOf(slug, name);
+      const own = titleOf({ ...page, title: name });
       if (own === undefined) return branch(readLists());
-      section.pages.push({ slug, title: own });
+      // A language that follows the indexes has the page in a file of its own.
+      section.pages.push(
+        follows ? { slug, title: own } : { ...page, title: own },
+      );
       return [{ title: own, badge, slug, items: readLists() }];
     };
 

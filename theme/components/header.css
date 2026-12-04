@@ -92,7 +92,7 @@ button.version svg {
 }
 
 .theme-toggle,
-.language-toggle {
+.menu-toggle {
   display: grid;
   place-items: center;
   width: 36px;
@@ -108,19 +108,25 @@ button.version svg {
     transform 0.12s var(--ease);
 }
 .theme-toggle:hover,
-.language-toggle:is(:hover, :has(+ :popover-open)) {
+.menu-toggle:is(:hover, :has(+ :popover-open)) {
   border-color: var(--faint);
 }
 .theme-toggle:active,
-.language-toggle:active {
+.menu-toggle:active {
   transform: scale(0.94);
 }
-.language-toggle .glyph {
+.menu-toggle .glyph {
   width: 18px;
   height: 18px;
 }
-.language-menu {
+.language-menu,
+.site-menu {
   min-width: 152px;
+}
+/* The links of `.site-nav`, for a screen without room for them in the header. */
+.site-toggle,
+.site-menu {
+  display: none;
 }
 .theme-toggle::before {
   content: "";
@@ -132,6 +138,15 @@ button.version svg {
 }
 
 @media (max-width: 820px) {
+  .site-header {
+    gap: 8px;
+  }
+  .site-toggle {
+    display: grid;
+  }
+  .site-menu:popover-open {
+    display: block;
+  }
   .site-nav,
   span.version {
     display: none;

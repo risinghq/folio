@@ -103,7 +103,7 @@ function setupTheme(): void {
 
 function setupMenu(): void {
   const button = document.querySelector<HTMLButtonElement>(".menu-button");
-  const sidebar = document.getElementById("sidebar");
+  const sidebar = document.getElementById("_sidebar");
   if (!button || !sidebar) return;
   const current = sidebar.querySelector<HTMLElement>('[aria-current="page"]');
   if (current) sidebar.scrollTop = current.offsetTop - sidebar.clientHeight / 2;

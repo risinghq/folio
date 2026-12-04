@@ -39,6 +39,17 @@ acentos graves después del enlace es su etiqueta:
 - [Cambios](https://example.com/changelog)
 ```
 
+El índice también acepta un archivo markdown de fuera de la carpeta, como la
+guía para contribuir del repositorio. Su dirección es su nombre en minúsculas,
+así que este se abre en `docs/contributing`:
+
+```md
+- [Contribuir](../CONTRIBUTING.md)
+```
+
+El archivo se queda donde GitHub lo busca, y sus enlaces funcionan en los dos
+lugares.
+
 ## Secciones
 
 Un elemento que enlaza al `README.md` de otra carpeta abre una sección. Ese
@@ -85,8 +96,21 @@ Una página se ve como esta, salvo que su frontmatter elija otro diseño:
 
 | `layout` | La página                                                                                                                                                       |
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `wide`   | da a sus islas, tablas, código y tarjetas el espacio de la columna derecha. Su contenido se pliega al inicio. Sirve para una galería.                           |
+| `wide`   | da más ancho a sus islas, tablas, código y tarjetas. Su contenido se pliega al inicio.                                                                          |
 | `home`   | no tiene barra lateral ni contenido, como [la página de inicio](#la-página-de-inicio), y una línea de enlaces se ve como botones. Sirve para abrir una sección. |
+
+## Una página fuera del manual
+
+Una galería o una lista de cambios se lee mejor sola. No la pongas en
+`README.md` y enlázala desde el encabezado con [`nav`](options.md):
+
+```json
+"nav": [{ "text": "Galería", "href": "showcase.md" }]
+```
+
+La página se abre en `docs/showcase`, sin la barra lateral, los autores ni los
+enlaces a la página siguiente. La búsqueda la encuentra. Con `layout: wide`, sus
+demostraciones tienen más ancho.
 
 ## Mover una página
 
@@ -127,7 +151,9 @@ authors: Ana, octocat
 ---
 ```
 
-Con `authors: false` en las opciones, ninguna página nombra a nadie.
+Si prefieres una página más limpia, `authors: false` en su frontmatter no nombra
+a nadie. En las [opciones](options.md), `authors: false` hace lo mismo en todas
+las páginas, y `updated: false` oculta las fechas.
 
 ## Búsqueda
 

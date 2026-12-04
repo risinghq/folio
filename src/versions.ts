@@ -3,9 +3,15 @@ import { join } from "node:path";
 
 import { addressName } from "./aliases.ts";
 import { extractFolder, fileHistory, findCommit } from "./checkout.ts";
-import type { VersionLink } from "./layout.ts";
+import type { HeaderLink, VersionLink } from "./layout.ts";
 import type { ResolvedOptions } from "./options.ts";
-import { hasFolder, loadSites, rootLanguage, type Site } from "./site.ts";
+import {
+  hasFolder,
+  loadSites,
+  navPage,
+  rootLanguage,
+  type Site,
+} from "./site.ts";
 
 /** The manual of one version, in each of its languages. */
 export interface Edition {
@@ -156,6 +162,26 @@ export function absentFrom(editions: Edition[], site: Site) {
     }
   }
   return absent;
+}
+
+/**
+ * The header's links. A Markdown file opens its page in this version, or else
+ * in the latest one.
+ */
+export function navOf(
+  [latest]: Editions,
+  site: Site,
+  { nav }: ResolvedOptions,
+  slug?: string,
+): HeaderLink[] {
+  const newest = inLanguage(latest, site.language.code) ?? latest.sites[0];
+  return nav.map(({ text, href }) => {
+    const own = navPage(site, href);
+    if (own)
+      return { text, href: site.routes.page(own), current: own === slug };
+    const newer = navPage(newest, href);
+    return { text, href: newer ? newest.routes.page(newer) : href };
+  });
 }
 
 /**

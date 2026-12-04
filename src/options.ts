@@ -9,6 +9,10 @@ export type Words = string | Record<string, string>;
 /** A link in the site header. */
 export interface NavLink {
   text: Words;
+  /**
+   * An address, or a Markdown file relative to the docs folder. A file the
+   * manual does not list becomes a page without the sidebar.
+   */
   href: string;
 }
 
@@ -66,6 +70,8 @@ export interface FolioOptions {
    * `false` credits nobody.
    */
   authors?: Record<string, Author> | false;
+  /** Whether a page shows when it last changed. On by default. */
+  updated?: boolean;
   /**
    * The folder, relative to the Vite root, of the package the site documents.
    * Its `package.json` supplies the title, version, description and npm link.
@@ -166,10 +172,10 @@ export interface Detected {
   docsPath?: string;
 }
 
-/** A docs file on the repository host: to read, to edit, or its commits. */
+/** A docs file on the repository host: to read, to edit, its commits or its bytes. */
 export function repositoryFileUrl(
   options: Pick<ResolvedOptions, "repository" | "branch" | "docsPath">,
-  view: "blob" | "edit" | "commits",
+  view: "blob" | "edit" | "commits" | "raw",
   file: string,
 ): string | undefined {
   if (!options.repository) return undefined;
@@ -205,6 +211,7 @@ export function resolveOptions(
     branch: detected.branch ?? "master",
     docsPath: detected.docsPath ?? "docs",
     authors: {},
+    updated: true,
     theme: {},
     nav: [],
     footer: "",
