@@ -228,21 +228,30 @@ function inFolder<T extends { folder: string }>(
   return items.find(holds) ?? items.find(({ folder }) => !folder) ?? items[0];
 }
 
+/** A page's address below `docs/`. */
+function addressOf({ routes }: Site, slug: string): string {
+  return routes.page(slug).slice(routes.site("docs/").length);
+}
+
 /** Every page under `docs/`, the home page of each language and version included. */
-function slugsOf(editions: Editions): string[] {
+function addressesOf(editions: Editions): string[] {
   return editions.flatMap(({ folder: version, sites }) =>
-    sites.flatMap(({ folder, rendered, borrowed }) => [
-      `${version}${folder}`.slice(0, -1),
-      ...[...rendered.keys(), ...borrowed.keys()].map((s) => `${version}${s}`),
+    sites.flatMap((site) => [
+      `${version}${site.folder}`.slice(0, -1),
+      ...[...site.rendered.keys(), ...site.borrowed.keys()].map((slug) =>
+        addressOf(site, slug),
+      ),
     ]),
   );
 }
 
 /** Where a page only other versions have would be in each version. */
-function absentSlugs(editions: Editions): string[] {
-  return editions.flatMap(({ folder, sites }) =>
+function absentAddresses(editions: Editions): string[] {
+  return editions.flatMap(({ sites }) =>
     sites.flatMap((site) =>
-      [...absentFrom(editions, site).keys()].map((slug) => `${folder}${slug}`),
+      [...absentFrom(editions, site).keys()].map((slug) =>
+        addressOf(site, slug),
+      ),
     ),
   );
 }
@@ -267,20 +276,26 @@ function renderRoute(
   const path = route.kind === "page" ? route.slug : undefined;
   const edition = inFolder(editions, path ?? "");
   const { options, sites } = edition;
-  const slug = path?.slice(edition.folder.length);
-  const site = slug === undefined ? sites[0] : inFolder(sites, slug);
-  const isHome = route.kind === "home" || `${slug}/` === (site.folder || "/");
+  const address = path?.slice(edition.folder.length);
+  const site = address === undefined ? sites[0] : inFolder(sites, address);
+  const isHome =
+    route.kind === "home" || `${address}/` === (site.folder || "/");
+  // A folder's address opens its index.md.
+  const slugs =
+    isHome || address === undefined ? [] : [address, `${address}/index`];
+  const slug = slugs.find((s) => site.rendered.has(s) || site.borrowed.has(s));
   const borrowed = site.borrowed.get(slug ?? "");
   const page = site.rendered.get(slug ?? "") ?? borrowed?.page;
-  const absent =
-    slug === undefined || isHome || page
-      ? undefined
-      : absentFrom(editions, site).get(slug);
-  const known = page || absent !== undefined ? slug : undefined;
+  const elsewhere =
+    slug === undefined && slugs.length > 0
+      ? absentFrom(editions, site)
+      : new Map<string, string>();
+  const absent = slugs.find((s) => elsewhere.has(s));
+  const known = slug ?? absent;
   const shared = {
     options,
     routes: site.routes,
-    pages: site.pages,
+    sections: site.sections,
     language: site.language,
     alternates: alternatesOf(sites, site, known),
     borrowed: site.borrowed,
@@ -303,8 +318,9 @@ function renderRoute(
     const html = manualPage({ ...found, ...written, slug, page });
     return { status: 200, html };
   }
-  if (slug !== undefined && absent !== undefined) {
-    const html = absentPage({ ...shared, slug, title: absent });
+  if (absent !== undefined) {
+    const title = elsewhere.get(absent) ?? "";
+    const html = absentPage({ ...shared, slug: absent, title });
     return { status: 200, html };
   }
   return { status: 404, html: notFoundPage(shared) };
@@ -607,7 +623,7 @@ export function folio(input: FolioOptions = {}): Plugin {
         for (const file of [`${path}/index.html`, `${path}.html`])
           if (!emitted.has(file) && !own(file)) emit(file, html);
       };
-      slugsOf(editions).forEach(emitPage);
+      addressesOf(editions).forEach(emitPage);
       const serves = (path: string) =>
         [path, ...pagesAt(path)].some((file) => emitted.has(file) || own(file));
       const dead = sourcePages.flatMap(([file, page]) =>
@@ -617,7 +633,7 @@ export function folio(input: FolioOptions = {}): Plugin {
       );
       if (dead.length > 0) this.error(dead.join("\n"));
       // Last, so a link of the manual to a page it lacks is still an error.
-      absentSlugs(editions).forEach(emitPage);
+      absentAddresses(editions).forEach(emitPage);
     },
     writeBundle({ dir }, bundle) {
       const { base, build } = config;

@@ -26,11 +26,35 @@ acentos graves del texto del enlace. La generación del sitio falla si un
 elemento no enlaza a un archivo así. Una página que no está en el índice no
 forma parte del sitio.
 
+Una lista dentro de un elemento se pliega debajo de él. El elemento puede ser
+una página o solo un nombre. Un `index.md` se abre en la dirección de su
+carpeta. Un elemento también puede enlazar a otro sitio, y un texto entre
+acentos graves después del enlace es su etiqueta:
+
+```md
+- [Rutas](routing/index.md) `beta`
+  - [Rutas dinámicas](routing/dynamic.md)
+- Referencia
+  - [Opciones](reference/options.md)
+- [Cambios](https://example.com/changelog)
+```
+
+## Secciones
+
+Un elemento que enlaza al `README.md` de otra carpeta abre una sección. Ese
+archivo es el índice de la sección, y sus páginas tienen su propia barra
+lateral. El nombre que está arriba de la barra abre la lista de secciones.
+
+```md
+- [Primeros pasos](getting-started.md)
+- [API](api/README.md)
+```
+
 ## Una página
 
 El primer encabezado `#` es el título de la página. El primer párrafo que le
 sigue es su descripción para los buscadores. La barra lateral numera las páginas
-en el orden del índice.
+en el orden del índice, salvo que algunas se plieguen.
 
 Una página puede empezar con frontmatter en YAML. `title` reemplaza al
 encabezado `#` si falta, `description` al primer párrafo, y `authors` a las

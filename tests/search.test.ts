@@ -6,7 +6,7 @@ import { indexOptions, type SearchSection } from "../src/search-options.ts";
 import { pageSections } from "../src/search.ts";
 
 const context = {
-  pages: [],
+  pages: new Map<string, string>(),
   pageUrl: (slug: string) => `/docs/${slug}`,
   homeUrl: () => "/",
   sourceUrl: (file: string) => file,

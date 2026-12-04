@@ -236,7 +236,7 @@ describe("a page whose site has no address", () => {
     const html = manualPage({
       options: resolveOptions({ title: "Thing" }),
       routes: routesFor("/"),
-      pages: [{ slug: "start", title: "Start" }],
+      sections: [],
       slug: "start",
       page: {
         title: "Start",

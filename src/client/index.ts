@@ -105,6 +105,8 @@ function setupMenu(): void {
   const button = document.querySelector<HTMLButtonElement>(".menu-button");
   const sidebar = document.getElementById("sidebar");
   if (!button || !sidebar) return;
+  const current = sidebar.querySelector<HTMLElement>('[aria-current="page"]');
+  if (current) sidebar.scrollTop = current.offsetTop - sidebar.clientHeight / 2;
   const set = (open: boolean) => {
     button.setAttribute("aria-expanded", String(open));
     document.body.classList.toggle("menu-open", open);

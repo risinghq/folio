@@ -25,10 +25,34 @@ The path without `.md` is the page's route: `guide/writing.md` is
 title. The build fails when an item does not link to such a file. A page the
 index does not list is not part of the site.
 
+A list inside an item folds under it. The item may be a page of its own, or only
+a name. An `index.md` opens at its folder's address. An item can also link to
+another site, and a code span after any link is its badge:
+
+```md
+- [Routing](routing/index.md) `beta`
+  - [Dynamic routes](routing/dynamic.md)
+- Reference
+  - [Options](reference/options.md)
+- [Changelog](https://example.com/changelog)
+```
+
+## Sections
+
+An item that links to another folder's `README.md` opens a section. That file is
+the section's index, and its pages get a sidebar of their own. The name at the
+top of the sidebar opens the list of sections.
+
+```md
+- [Getting started](getting-started.md)
+- [API](api/README.md)
+```
+
 ## A page
 
 The page's first `#` heading is its title. The first paragraph after it becomes
-the page's meta description. The sidebar numbers the pages in index order.
+the page's meta description. The sidebar numbers the pages in index order,
+unless some of them fold.
 
 A page may open with YAML frontmatter. `title` stands in for a missing `#`
 heading, `description` for the first paragraph, and `authors` for the

@@ -32,7 +32,8 @@
 .sidebar-head + .sidebar-group {
   margin-top: 4px;
 }
-.sidebar a {
+.sidebar li > a,
+.sidebar summary {
   display: flex;
   gap: 14px;
   padding: 7px 12px;
@@ -41,8 +42,70 @@
   line-height: 1.4;
   transition: color 0.15s;
 }
-.sidebar a:hover {
+.sidebar li > a:hover,
+.sidebar summary:hover {
   color: var(--text);
+}
+.sidebar summary {
+  list-style: none;
+  cursor: pointer;
+}
+.sidebar summary::-webkit-details-marker {
+  display: none;
+}
+.sidebar li .glyph {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 3px;
+  color: var(--faint);
+}
+.sidebar summary .glyph {
+  margin-inline-start: auto;
+  transition: rotate 0.15s var(--ease);
+}
+.sidebar details:not([open]) > summary .glyph {
+  rotate: -90deg;
+}
+.sidebar details:not([open]) > summary .glyph:dir(rtl) {
+  rotate: 90deg;
+}
+.sidebar details > ul {
+  margin-inline-start: 18px;
+  padding-inline-start: 6px;
+  border-inline-start: 1px solid var(--line-subtle);
+}
+.sidebar .badge {
+  flex: none;
+  align-self: center;
+  padding: 1px 6px;
+  font-size: 11.5px;
+  color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 12%, transparent);
+  border-radius: var(--r-sm);
+}
+.section-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: -6px -8px;
+  padding: 6px 8px;
+  font: 500 14.5px var(--font);
+  color: var(--text);
+  text-align: start;
+  background: none;
+  border: 0;
+  border-radius: var(--r-md);
+  cursor: pointer;
+}
+.section-toggle:hover {
+  background: var(--raised);
+}
+.section-toggle .glyph {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--faint);
 }
 .sidebar .num {
   flex: none;
@@ -134,7 +197,8 @@
   .sidebar:dir(rtl) {
     transform: translateX(100%);
   }
-  .sidebar a {
+  .sidebar li > a,
+  .sidebar summary {
     padding: 10px 12px;
   }
   .menu-close {

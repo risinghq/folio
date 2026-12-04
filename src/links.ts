@@ -1,9 +1,8 @@
 import { posix } from "node:path";
 
-import type { PageEntry } from "./manual.ts";
-
 export interface LinkContext {
-  pages: PageEntry[];
+  /** The manual page each docs folder path, without `.md`, opens. */
+  pages: Map<string, string>;
   /** The route of a manual page. */
   pageUrl: (slug: string) => string;
   /** The URL the site serves a file of the docs folder at. */
@@ -75,9 +74,9 @@ function onSite(path: string, suffix: string, context: LinkContext) {
 /** What folio knows at a docs folder path, or none. */
 function known(file: string, context: LinkContext): LinkTarget | undefined {
   const name = file.replace(/\.(?:md|html)$/, "").replace(/\/$/, "");
-  const page = [name, `${name}/index`].find((slug) =>
-    context.pages.some((entry) => entry.slug === slug),
-  );
+  const page = [name, `${name}/index`, `${name}/README`]
+    .map((path) => context.pages.get(path))
+    .find((slug) => slug !== undefined);
   if (page) return { url: context.pageUrl(page) };
   const { folders = [""] } = context;
   const home = folders.find((folder) =>
