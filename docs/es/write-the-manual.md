@@ -59,7 +59,8 @@ en el orden del índice, salvo que algunas se plieguen.
 Una página puede empezar con frontmatter en YAML. `title` reemplaza al
 encabezado `#` si falta, `description` al primer párrafo, y `authors` a las
 [personas que nombra git](#autores). `layout` elige el [diseño](#diseños) de la
-página. Las demás claves se ignoran.
+página, y `aliases` conserva sus [direcciones anteriores](#mover-una-página).
+Las demás claves se ignoran.
 
 ```md
 ---
@@ -86,6 +87,20 @@ Una página se ve como esta, salvo que su frontmatter elija otro diseño:
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `wide`   | da a sus islas, tablas, código y tarjetas el espacio de la columna derecha. Su contenido se pliega al inicio. Sirve para una galería.                           |
 | `home`   | no tiene barra lateral ni contenido, como [la página de inicio](#la-página-de-inicio), y una línea de enlaces se ve como botones. Sirve para abrir una sección. |
+
+## Mover una página
+
+Cuando cambies el nombre o la carpeta de una página, pon su ruta anterior en
+`aliases`, sin `.md`:
+
+```md
+---
+aliases: start, guide/install
+---
+```
+
+Cada dirección anterior abre la página, en todos los idiomas, y el
+[menú de versiones](versions.md) encuentra la página con su nombre anterior.
 
 ## Autores
 

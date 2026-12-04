@@ -157,6 +157,23 @@ the rest is its text:
 
 :::
 
+A line with only `<!-- pages -->` becomes cards for the pages that the index
+[lists under this one](write-the-manual.md#the-index), each with its first
+paragraph. A page with none under it gets the pages beside it.
+
+## Shared text
+
+A line with only an `include` comment becomes the text of another file:
+
+```md
+<!-- include shared/requirements.md -->
+```
+
+The path works like a link's: it is relative to the page, or starts with `/` for
+the docs folder. Links and images in the shared file resolve from that file's
+folder. Leave the file out of the index, so that it is not a page of its own. A
+translation that lacks the file uses the one in the docs folder.
+
 ## Callouts
 
 A GitHub alert becomes a callout titled with its kind: `NOTE`, `TIP`,

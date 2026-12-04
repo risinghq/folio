@@ -160,6 +160,26 @@ el enlace, y lo demás es su texto:
 
 :::
 
+Una línea que solo tiene `<!-- pages -->` se convierte en tarjetas de las
+páginas que el índice [pone debajo de esta](write-the-manual.md#el-índice), cada
+una con su primer párrafo. Si no tiene ninguna debajo, muestra las que están a
+su lado.
+
+## Texto compartido
+
+Una línea que solo tiene un comentario `include` se convierte en el texto de
+otro archivo:
+
+```md
+<!-- include shared/requirements.md -->
+```
+
+La ruta funciona como la de un enlace: parte de la página, o de la carpeta del
+manual si empieza con `/`. Los enlaces y las imágenes del archivo compartido
+parten de la carpeta de ese archivo. No pongas el archivo en el índice, para que
+no sea una página aparte. Si una traducción no tiene el archivo, usa el de la
+carpeta del manual.
+
 ## Avisos
 
 Una alerta de GitHub se convierte en un aviso con el título de su tipo: `NOTE`,

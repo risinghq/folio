@@ -21,11 +21,19 @@ const dir = mkdtempSync(join(tmpdir(), "folio-sections-"));
 const files = {
   "README.md":
     "# Manual\n\n- [Start](start.md)\n- [Workers](workers/README.md)\n",
-  "start.md": "# Start\n\nGo to [limits](workers/limits/cpu.md).\n",
+  "start.md":
+    "---\naliases: begin, workers/first\n---\n\n# Start\n\nGo to [limits](workers/limits/cpu.md).\n\n```md\n<!-- pages -->\n```\n\n<!-- pages -->\n",
+  "shared/plan.md":
+    "---\ntitle: Plan\n---\n\nSee the [CPU limit](../workers/limits/cpu.md).\n\n<!-- include more.md -->\n",
+  "shared/more.md": "![A dot](dot.svg)\n",
+  "shared/dot.svg":
+    '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>',
   "workers/README.md":
     "# Workers\n\n- [About](index.md)\n- [Limits](limits/index.md) `new`\n  - [CPU](limits/cpu.md)\n- [Status](https://example.com/status)\n",
-  "workers/index.md": "# About\n\nText.\n",
-  "workers/limits/index.md": "# Limits\n\nSee [CPU](cpu.md).\n",
+  "workers/index.md":
+    "# About\n\nText.\n\n1. Pick a plan\n\n   <!-- include ../shared/plan.md -->\n",
+  "workers/limits/index.md":
+    "# Limits\n\nSee [CPU](cpu.md).\n\n<!-- pages -->\n",
   "workers/limits/cpu.md": "# CPU\n\nBack to [limits](index.md).\n",
 };
 
@@ -95,4 +103,55 @@ describe("a manual in sections", () => {
       ["limits", "/docs/workers/limits"],
     ]);
   });
+
+  it("puts a shared file in a page, with the file's own links and images", () => {
+    const step = open("workers.html").querySelector(".prose li")!;
+    expect(step.querySelector("a")?.getAttribute("href")).toBe(
+      "/docs/workers/limits/cpu",
+    );
+    expect(step.querySelector("img")?.getAttribute("src")).toBe(
+      "/docs/shared/dot.svg",
+    );
+    expect(step.textContent).not.toContain("title:");
+  });
+
+  it("lists the pages under a page, or beside it when it has none", () => {
+    const cards = (file: string) =>
+      [...open(file).querySelectorAll(".cards a")].map((link) =>
+        link.getAttribute("href"),
+      );
+    expect(cards("workers/limits.html")).toEqual(["/docs/workers/limits/cpu"]);
+    expect(cards("start.html")).toEqual(["/docs/workers"]);
+    expect(open("start.html").querySelector("pre")?.textContent).toContain(
+      "<!-- pages -->",
+    );
+    expect(
+      open("workers/limits.html").querySelector(".cards")?.textContent,
+    ).toContain("Back to limits.");
+  });
+
+  it("sends a page's former addresses to it", () => {
+    for (const file of ["begin.html", "workers/first.html"]) {
+      const page = open(file);
+      expect(page.querySelector("a")?.getAttribute("href")).toBe("/docs/start");
+      expect(page.querySelector("title")?.textContent).toContain("Start");
+    }
+  });
+});
+
+it.each([
+  ["includes itself", "<!-- include a.md -->", "a.md, which includes it"],
+  ["includes a missing file", "<!-- include no.md -->", "not a Markdown file"],
+  ["takes another page's address", "", "is the address of a page"],
+])("names the page that %s", async (_, body, message) => {
+  const docs = mkdtempSync(join(tmpdir(), "folio-sources-"));
+  const alias = body ? "" : "---\naliases: b\n---\n\n";
+  writeFileSync(join(docs, "README.md"), "- [A](a.md)\n- [B](b.md)\n");
+  writeFileSync(join(docs, "a.md"), `${alias}# A\n\n${body}\n`);
+  writeFileSync(join(docs, "b.md"), "# B\n");
+  const plugins = [folio({ title: "Sources", docs: relative(root, docs) })];
+  await expect(
+    build({ root, configFile: false, logLevel: "silent", plugins }),
+  ).rejects.toThrow(message);
+  rmSync(docs, { recursive: true });
 });

@@ -119,7 +119,8 @@ holds the site with its routes: clean page addresses, the 404 page, a year's
 cache for `assets/`, and Markdown for agents that ask for it. The site's address
 and repository come from Vercel when `package.json` names none.
 
-Vercel clones only the latest commits, so pages there show no last updated date.
+Vercel clones only the latest commits, so pages there show no authors and no
+last updated date.
 
 ## Cloudflare
 
