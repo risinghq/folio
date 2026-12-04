@@ -80,12 +80,12 @@ describe("a manual in three languages", () => {
   });
 
   it("switches to the same page, translated or not", () => {
-    expect(links(open("docs/start.html"), "#languages a")).toEqual([
+    expect(links(open("docs/start.html"), "#_languages a")).toEqual([
       ["English", "/boxes/docs/start"],
       ["Español", "/boxes/docs/es/start"],
       ["العربية", "/boxes/docs/ar/start"],
     ]);
-    expect(links(open("docs/settings.html"), "#languages a")).toEqual([
+    expect(links(open("docs/settings.html"), "#_languages a")).toEqual([
       ["English", "/boxes/docs/settings"],
       ["Español", "/boxes/docs/es/settings"],
       ["العربية", "/boxes/docs/ar/settings"],
@@ -158,6 +158,6 @@ it("makes the first language the default and keeps each page's address", async (
 
 it("a manual in one language has no switcher", async () => {
   await buildManual(["en"]);
-  expect(open("docs/start.html").querySelector("#languages")).toBeNull();
+  expect(open("docs/start.html").querySelector("#_languages")).toBeNull();
   expect(read("docs/start.html")).not.toContain("hreflang");
 });

@@ -19,7 +19,9 @@ import type { Borrowed } from "./site.ts";
 import { escapeHtml } from "./strings.ts";
 import { english, isLatin, type Language, type Text } from "./text.ts";
 
-/** What a built page links to: Vite's script and style tags for the client entry. */
+// The interface's own ids start with `_`, which a heading's id never holds.
+
+/** What a built page links to:Vite's script and style tags for the client entry. */
 export interface Assets {
   head: string;
   /** The search index's address. None leaves the header without search. */
@@ -197,7 +199,7 @@ function languageMenu(input: PageInput, text: Text): string {
       return `<a href="${url}" lang="${code}" hreflang="${code}"${current}>${escapeHtml(name)}</a>`;
     })
     .join("");
-  return `<button class="language-toggle" type="button" popovertarget="languages" aria-label="${escapeHtml(text.language)}">${glyph("language")}</button><div class="menu language-menu" id="languages" popover>${links}</div>`;
+  return `<button class="menu-toggle" type="button" popovertarget="_languages" aria-label="${escapeHtml(text.language)}">${glyph("language")}</button><div class="menu language-menu" id="_languages" popover>${links}</div>`;
 }
 
 /** The version beside the brand. With older ones to read, it opens a menu of them. */
@@ -216,7 +218,7 @@ function versionMenu(input: PageInput, text: Text): string {
     })
     .join("");
   const label = text.version.replace("{name}", () => own);
-  return `<button class="version" type="button" popovertarget="versions" aria-label="${label}">${own}${glyph("chevronDown")}</button><div class="menu version-menu" id="versions" popover>${links}</div>`;
+  return `<button class="version" type="button" popovertarget="_versions" aria-label="${label}">${own}${glyph("chevronDown")}</button><div class="menu version-menu" id="_versions" popover>${links}</div>`;
 }
 
 /**
@@ -255,6 +257,7 @@ function withoutOldIslands(html: string, input: PageInput, text: Text): string {
 function header(input: PageInput, inManual: boolean): string {
   const { options, routes, sections, assets, nav = [] } = input;
   const { text } = input.language ?? english;
+  const site = escapeHtml(text.site);
   const manual = `<a href="${routes.page(firstPage(sections))}"${inManual ? ' aria-current="true"' : ""}>${escapeHtml(text.manual)}</a>`;
   const all: HeaderLink[] = [
     ...nav,
@@ -276,11 +279,12 @@ function header(input: PageInput, inManual: boolean): string {
   const mark = options.logo
     ? `<img class="brand-logo" src="${routes.root}favicon.svg" alt="" height="22">`
     : `<span class="brand-mark" aria-hidden="true"></span>`;
-  return `<a class="skip" href="#content">${escapeHtml(text.skip)}</a>
+  return `<a class="skip" href="#_content">${escapeHtml(text.skip)}</a>
 <header class="site-header">
 <a class="brand" href="${routes.home}">${mark}${escapeHtml(options.title)}</a>${versionMenu(input, text)}
-<nav class="site-nav" aria-label="${escapeHtml(text.site)}">${manual}${links}</nav>
+<nav class="site-nav" aria-label="${site}">${manual}${links}</nav>
 ${searchButton(assets, text)}${languageMenu(input, text)}<button class="theme-toggle" type="button" aria-label="${escapeHtml(text.theme)}"></button>
+<button class="menu-toggle site-toggle" type="button" popovertarget="_site" aria-label="${site}">${glyph("dots")}</button><nav class="menu site-menu" id="_site" aria-label="${site}" popover>${manual}${links}</nav>
 </header>`;
 }
 
@@ -298,7 +302,7 @@ function rail(page: RenderedPage, text: Text, lang: string): string {
   const toc = page.headings.length
     ? `<nav class="toc" aria-label="${title}"><p>${title}</p><ul${lang}>${headingList(page)}</ul></nav>`
     : "";
-  return `<aside class="rail">${toc}<a class="to-top" href="#content">${escapeHtml(text.backToTop)}</a></aside>`;
+  return `<aside class="rail">${toc}<a class="to-top" href="#_content">${escapeHtml(text.backToTop)}</a></aside>`;
 }
 
 function inlineToc(page: RenderedPage, text: Text, lang: string): string {
@@ -347,7 +351,7 @@ function pageActions(
   markdownUrl: string | undefined,
   text: Text,
 ): string {
-  return `<div class="page-actions"><button class="copy-page" type="button" data-markdown="${markdown}">${glyph("copy")}<span>${escapeHtml(text.copyPage)}</span></button><button class="page-menu-toggle" type="button" popovertarget="page-menu" aria-label="${escapeHtml(text.morePage)}">${glyph("chevronDown")}</button><div class="menu page-menu" id="page-menu" popover><a href="${markdown}">${glyph("markdown")}${escapeHtml(text.viewMarkdown)}</a>${askLinks(markdownUrl, text)}</div></div>`;
+  return `<div class="page-actions"><button class="copy-page" type="button" data-markdown="${markdown}">${glyph("copy")}<span>${escapeHtml(text.copyPage)}</span></button><button class="page-menu-toggle" type="button" popovertarget="_page-menu" aria-label="${escapeHtml(text.morePage)}">${glyph("chevronDown")}</button><div class="menu page-menu" id="_page-menu" popover><a href="${markdown}">${glyph("markdown")}${escapeHtml(text.viewMarkdown)}</a>${askLinks(markdownUrl, text)}</div></div>`;
 }
 
 function editLink(url: string | undefined, text: Text): string {
@@ -395,7 +399,7 @@ function manualBody(
 ${menuBar(input, slug, title)}
 <div class="doc-layout${aside ? "" : " doc-wide"}">
 ${sidebar(input, slug)}
-<main id="content" class="doc">
+<main id="_content" class="doc">
 <div class="doc-head">${breadcrumb(input, slug)}${actions}</div>
 ${main}
 </main>
@@ -407,7 +411,7 @@ ${footer(input)}`;
 /** A page only the header links to: its text, centred. */
 function aloneMain(page: RenderedPage, html: string, lang: string): string {
   const wide = page.layout === "wide" ? " doc-alone-wide" : "";
-  return `<main id="content" class="doc doc-alone${wide}">
+  return `<main id="_content" class="doc doc-alone${wide}">
 <h1${lang}>${escapeHtml(page.title)}</h1>
 <article class="prose"${lang}>
 ${html}
@@ -501,9 +505,9 @@ function homeMain(home: RenderedPage, input: PageInput, lang = ""): string {
   const html = withoutOldIslands(home.html, input, language.text);
   const { body, island } = trailingIsland(html);
   if (!island)
-    return `<main id="content" class="home"${lang}>${heading}<div class="prose">
+    return `<main id="_content" class="home"${lang}>${heading}<div class="prose">
 ${html}</div></main>`;
-  return `<main id="content" class="home home-split"${lang}><div class="home-text">${heading}<div class="prose">
+  return `<main id="_content" class="home home-split"${lang}><div class="home-text">${heading}<div class="prose">
 ${body}</div></div>${islandElement(island)}</main>`;
 }
 
@@ -519,7 +523,7 @@ export function homePage(input: HomePageInput): string {
   const first = routes.page(firstPage(sections));
   const main = home
     ? homeMain(home, input)
-    : `<main id="content" class="not-found"><h1>${escapeHtml(options.title)}</h1><p><a href="${first}">${escapeHtml(text.readManual)}</a></p></main>`;
+    : `<main id="_content" class="not-found"><h1>${escapeHtml(options.title)}</h1><p><a href="${first}">${escapeHtml(text.readManual)}</a></p></main>`;
   const body = `${header(input, false)}${notice(input)}
 ${main}
 ${footer(input)}`;
@@ -557,7 +561,7 @@ export function notFoundPage(input: PageInput): string {
     .join("");
   const title = escapeHtml(text.notFound);
   const body = `${header(input, false)}${notice(input)}
-<main id="content" class="not-found"><h1>${title}</h1><p>${escapeHtml(text.pagesExist)}</p><ul>${items}</ul></main>
+<main id="_content" class="not-found"><h1>${title}</h1><p>${escapeHtml(text.pagesExist)}</p><ul>${items}</ul></main>
 ${footer(input)}`;
   return document(
     { title: `${text.notFound} · ${options.title}`, description: "", body },

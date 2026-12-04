@@ -117,7 +117,7 @@ describe("a manual with an older version", () => {
 
   it("links a page to the same page in each version", () => {
     const menu = (file: string) =>
-      [...open(file).querySelectorAll("#versions a")].map((link) => [
+      [...open(file).querySelectorAll("#_versions a")].map((link) => [
         link.textContent,
         link.getAttribute("href"),
       ]);

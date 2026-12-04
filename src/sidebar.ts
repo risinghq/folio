@@ -79,7 +79,7 @@ function sectionMenu(input: PageInput, section: Section, text: Text): string {
       return `<a href="${routes.page(other.pages[0]?.slug ?? "")}"${current}>${nameOf(other, text)}</a>`;
     })
     .join("");
-  return `<button class="section-toggle" type="button" popovertarget="sections">${name}${glyph("chevronDown")}</button><div class="menu section-menu" id="sections" popover>${links}</div>`;
+  return `<button class="section-toggle" type="button" popovertarget="_sections">${name}${glyph("chevronDown")}</button><div class="menu section-menu" id="_sections" popover>${links}</div>`;
 }
 
 /** The pages of the current page's section: a column, or a drawer on a phone. */
@@ -125,7 +125,7 @@ export function sidebar(input: PageInput, current: string): string {
       return `${heading}<${list}>${items.map(line).join("")}</${list}>`;
     })
     .join("\n");
-  return `<nav class="sidebar" id="sidebar" aria-label="${nameOf(section, text)}">
+  return `<nav class="sidebar" id="_sidebar" aria-label="${nameOf(section, text)}">
 <div class="sidebar-head">${sectionMenu(input, section, text)}<span>${section.pages.length}</span><button class="menu-close" type="button" aria-label="${escapeHtml(text.closeManual)}"></button></div>
 ${groups}
 ${untranslatedList(input, section, current)}</nav>
@@ -137,7 +137,7 @@ export function menuBar(input: PageInput, slug: string, title: string): string {
   const { text } = input.language ?? english;
   const section = sectionOf(input.sections, slug);
   const page = `${numberOf(section, slug)} ${escapeHtml(title)}`.trim();
-  return `<div class="menu-bar"><button class="menu-button" type="button" aria-controls="sidebar" aria-expanded="false"><span class="menu-icon" aria-hidden="true"></span>${nameOf(section, text)}</button><span class="menu-crumb">/ ${page}</span></div>`;
+  return `<div class="menu-bar"><button class="menu-button" type="button" aria-controls="_sidebar" aria-expanded="false"><span class="menu-icon" aria-hidden="true"></span>${nameOf(section, text)}</button><span class="menu-crumb">/ ${page}</span></div>`;
 }
 
 /** Where a page is: its section, and the lines of the sidebar above it. */
