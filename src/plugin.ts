@@ -6,6 +6,7 @@ import { unescape } from "node:querystring";
 import type { Plugin, ResolvedConfig, Rolldown, ViteDevServer } from "vite";
 
 import { agentFiles } from "./agents.ts";
+import { redirectPage } from "./aliases.ts";
 import { readCheckout } from "./checkout.ts";
 import { creditsOf } from "./credits.ts";
 import { cacheHeaders, vercelRoutes, writeVercelOutput } from "./hosts.ts";
@@ -31,6 +32,7 @@ import {
   canonicalOf,
   loadCurrent,
   loadVersions,
+  pageAt,
   versionsOf,
   type Edition,
   type Editions,
@@ -246,6 +248,15 @@ function addressesOf(editions: Editions): string[] {
   );
 }
 
+/** The former addresses of each version's pages. */
+function formerAddresses(editions: Editions): string[] {
+  return editions.flatMap(({ sites }) =>
+    sites.flatMap((site) =>
+      [...site.aliases.keys()].map((slug) => addressOf(site, slug)),
+    ),
+  );
+}
+
 /** Where a page only other versions have would be in each version. */
 function absentAddresses(editions: Editions): string[] {
   return editions.flatMap(({ sites }) =>
@@ -285,6 +296,14 @@ function renderRoute(
   const slugs =
     isHome || address === undefined ? [] : [address, `${address}/index`];
   const slug = slugs.find((s) => site.rendered.has(s) || site.borrowed.has(s));
+  const moved =
+    slug === undefined ? site.aliases.get(slugs[0] ?? "") : undefined;
+  if (moved !== undefined) {
+    const url = site.routes.page(moved);
+    const title = pageAt(site, moved)?.title ?? moved;
+    const canonical = site.routes.absolute(url) ?? url;
+    return { status: 200, html: redirectPage(url, title, canonical) };
+  }
   const borrowed = site.borrowed.get(slug ?? "");
   const page = site.rendered.get(slug ?? "") ?? borrowed?.page;
   const elsewhere =
@@ -633,7 +652,8 @@ export function folio(input: FolioOptions = {}): Plugin {
           .map(({ href }) => `${file}: nothing to serve at ${href}`),
       );
       if (dead.length > 0) this.error(dead.join("\n"));
-      // Last, so a link of the manual to a page it lacks is still an error.
+      // Last, so a link of the manual to a page it lacks or an old address is still an error.
+      formerAddresses(editions).forEach(emitPage);
       absentAddresses(editions).forEach(emitPage);
     },
     writeBundle({ dir }, bundle) {

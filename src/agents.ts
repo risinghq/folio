@@ -1,9 +1,8 @@
-import { Marked, type Token, type Tokens } from "marked";
-
-import { resolveAsset, resolveLink, rewriteHtml } from "./links.ts";
+import { resolveAsset, resolveLink } from "./links.ts";
 import { pagesIn } from "./manual.ts";
 import { islandComment, splitFrontmatter } from "./markdown.ts";
 import type { ResolvedOptions } from "./options.ts";
+import { rewriteMarkdown } from "./rewrite.ts";
 import type { Routes } from "./routes.ts";
 import type { Site } from "./site.ts";
 
@@ -37,37 +36,16 @@ function portable(
     siteUrl: (path: string) => link(routes, routes.site(path)),
     slug,
   };
-  const linkTo = (href: string) => resolveLink(href, context).url;
-  const assetAt = (href: string) => resolveAsset(href, context).url;
-  const rewrite = (token: Token): string => {
-    if (token.type === "html") return rewriteHtml(token.raw, linkTo, assetAt);
-    if (token.type !== "link" && token.type !== "image") return token.raw;
-    const { href } = token as Tokens.Link | Tokens.Image;
-    const target = token.type === "image" ? assetAt(href) : linkTo(href);
-    return token.raw.replace(`](${href}`, () => `](${target}`);
-  };
-  const marked = new Marked();
-  return marked
-    .lexer(splitFrontmatter(source).body)
-    .map((block) => {
-      if (block.type === "code") return block.raw;
-      if (block.type === "html" && islandComment.test(block.text.trim())) {
-        const end = /\n*$/.exec(block.raw)?.[0] ?? "";
-        return `The [web page](${htmlUrl}) shows a live demo here.${end}`;
-      }
-      let raw = block.raw;
-      let from = 0;
-      marked.walkTokens([block], (token: Token) => {
-        const rewritten = rewrite(token);
-        if (rewritten === token.raw) return;
-        const at = raw.indexOf(token.raw, from);
-        if (at === -1) return;
-        raw = raw.slice(0, at) + rewritten + raw.slice(at + token.raw.length);
-        from = at + rewritten.length;
-      });
-      return raw;
-    })
-    .join("");
+  return rewriteMarkdown(splitFrontmatter(source).body, {
+    link: (href) => resolveLink(href, context).url,
+    asset: (href) => resolveAsset(href, context).url,
+    block(block) {
+      if (block.type !== "html" || !islandComment.test(block.text.trim()))
+        return undefined;
+      const end = /\n*$/.exec(block.raw)?.[0] ?? "";
+      return `The [web page](${htmlUrl}) shows a live demo here.${end}`;
+    },
+  });
 }
 
 /** YAML that names the page and its web address, ahead of its markdown. */

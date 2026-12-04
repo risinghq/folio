@@ -68,7 +68,9 @@ beforeAll(() => {
     "package.json": "{}",
     ".gitignore": "node_modules\ndist\n",
     "islands.ts": "export default {};",
-    "docs/README.md": "# Boxes\n\n1. [Start](start.md)\n2. [Lids](lids.md)\n",
+    "docs/README.md":
+      "# Boxes\n\n1. [Start](start.md)\n2. [Lids](lids.md)\n3. [Joints](joints.md)\n",
+    "docs/joints.md": "# Joints\n",
     "docs/start.md":
       "# Start\n\nThe first way. See [lids](lids.md), [home](index.md), [code](../islands.ts) and [gone](gone.md).\n\n<!-- island old-demo -->\n\n![A box](box.svg)\n",
     "docs/lids.md": "# Lids\n\nLids close boxes.\n",
@@ -79,8 +81,10 @@ beforeAll(() => {
   rmSync(join(root, "docs/lids.md"));
   rmSync(join(root, "docs/box.svg"));
   write({
-    "docs/README.md": "# Boxes\n\n1. [Start](start.md)\n",
+    "docs/README.md":
+      "# Boxes\n\n1. [Start](start.md)\n2. [Hinges](hinges.md)\n",
     "docs/start.md": "# Start\n\nThe second way.\n",
+    "docs/hinges.md": "---\naliases: joints\n---\n\n# Hinges\n",
     "docs/es/README.md": "# Cajas\n\n1. [Inicio](start.md)\n",
     "docs/es/start.md": "# Inicio\n\nLa segunda forma.\n",
   });
@@ -125,6 +129,9 @@ describe("a manual with an older version", () => {
       ["2.0.0Without this page", "/docs/lids"],
       ["1.x", "/docs/1.x/lids"],
     ]);
+    // Hinges were joints in 1.x.
+    expect(menu("docs/hinges.html")[1]).toEqual(["1.x", "/docs/1.x/joints"]);
+    expect(menu("docs/1.x/joints.html")[0]).toEqual(["2.0.0", "/docs/hinges"]);
     // 1.x was never translated, so its English page is the same page.
     expect(menu("docs/es/start.html")[1]).toEqual(["1.x", "/docs/1.x/start"]);
   });

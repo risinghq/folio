@@ -1,4 +1,4 @@
-import { Marked, type Tokens } from "marked";
+import { Marked, type Token, type Tokens } from "marked";
 
 import { codeLabel, highlightFence } from "./code.ts";
 import {
@@ -99,7 +99,7 @@ export function splitFrontmatter(source: string): {
 }
 
 /** A frontmatter list on one line, such as `a, b` or `[a, b]`. */
-function listOf(value = ""): string[] {
+export function listOf(value = ""): string[] {
   return value
     .replace(/^\[(.*)\]$/, "$1")
     .split(",")
@@ -146,15 +146,32 @@ export function trailingIsland(html: string): {
   return { body: html.slice(0, match.index), island: match[1] };
 }
 
-/** A page's `#` heading, or the title its frontmatter gives. */
-export function pageTitle(markdown: string): string {
+/**
+ * A page's `#` heading and the first paragraph after it. The frontmatter's
+ * `title` stands in for a missing heading, and its `description` for the text.
+ */
+function headOf(fields: Record<string, string>, tokens: Token[]) {
+  const at = tokens.findIndex(
+    (token) => token.type === "heading" && token.depth === 1,
+  );
+  const heading = tokens[at] as Tokens.Heading | undefined;
+  const title = heading ? plain(heading.text) : (fields.title ?? "");
+  const text = title
+    ? tokens
+        .slice(fields.title ? 0 : at + 1)
+        .find((token) => token.type === "paragraph")
+    : undefined;
+  const summary = text ? plain((text as Tokens.Paragraph).text) : "";
+  return { title, summary: fields.description ?? summary };
+}
+
+/** The title and summary of a page that is not rendered. */
+export function pageHead(markdown: string): { title: string; summary: string } {
   const { fields, body } = splitFrontmatter(markdown);
-  const heading = new Marked()
-    .lexer(body)
-    .find((token) => token.type === "heading" && token.depth === 1);
-  return heading
-    ? plain((heading as Tokens.Heading).text)
-    : (fields.title ?? "");
+  const marked = new Marked({
+    extensions: [containers(english.text, () => "")],
+  });
+  return headOf(fields, marked.lexer(body));
 }
 
 /**
@@ -174,8 +191,6 @@ export async function renderPage(
   const islands: string[] = [];
   const files: string[] = [];
   const siteLinks: RenderedPage["siteLinks"] = [];
-  let title = "";
-  let summary = "";
   const { fields, body } = splitFrontmatter(markdown);
   const layout = layoutOf(fields.layout);
   const actions = context.actions || layout === "home";
@@ -296,14 +311,8 @@ export async function renderPage(
   const tokens = marked.lexer(body);
   const used = new Map<string, number>();
   for (const token of tokens) {
-    if (token.type === "paragraph" && !summary && (title || fields.title))
-      summary = plain(token.text);
-    if (token.type !== "heading") continue;
+    if (token.type !== "heading" || token.depth === 1) continue;
     const heading = token as Tokens.Heading;
-    if (heading.depth === 1) {
-      title ||= plain(heading.text);
-      continue;
-    }
     const base = slugify(plain(heading.text));
     const count = used.get(base) ?? 0;
     used.set(base, count + 1);
@@ -343,8 +352,7 @@ export async function renderPage(
   const main = marked.parser(tokens);
   const html = main + notes.list((note) => marked.parser(note));
   return {
-    title: title || fields.title || "",
-    summary: fields.description ?? summary,
+    ...headOf(fields, tokens),
     html,
     headings,
     islands,

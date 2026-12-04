@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
+import { addressName } from "./aliases.ts";
 import { extractFolder, fileHistory, findCommit } from "./checkout.ts";
 import type { VersionLink } from "./layout.ts";
 import type { ResolvedOptions } from "./options.ts";
@@ -95,8 +96,26 @@ function inLanguage({ sites }: Edition, code: string): Site | undefined {
 }
 
 /** The page a site has at a slug, in its own language or another one. */
-function pageAt(site: Site, slug: string) {
+export function pageAt(site: Site, slug: string) {
   return site.rendered.get(slug) ?? site.borrowed.get(slug)?.page;
+}
+
+/**
+ * The slug in `to` of a page of `from`. A page that one of them has under a
+ * former name is the same page.
+ */
+function counterpart(from: Site, to: Site, slug: string): string | undefined {
+  const at = (name: string) => `${to.folder}${name.slice(from.folder.length)}`;
+  const same = at(slug);
+  if (pageAt(to, same)) return same;
+  const renamed = to.aliases.get(addressName(same));
+  if (renamed) return renamed;
+  for (const [old, page] of from.aliases) {
+    if (page !== slug) continue;
+    const former = [at(old), `${at(old)}/index`].find((s) => pageAt(to, s));
+    if (former) return former;
+  }
+  return undefined;
 }
 
 /** Where a page, or the home page with no slug, is in each version. */
@@ -109,13 +128,15 @@ export function versionsOf(
   return editions.map((other) => {
     const target = inLanguage(other, site.language.code) ?? other.sites[0];
     const { routes, folder } = target;
-    const place = slug && `${folder}${slug.slice(site.folder.length)}`;
+    const found = slug && counterpart(site, target, slug);
+    const place =
+      found ?? (slug && `${folder}${slug.slice(site.folder.length)}`);
     return {
       name: other.options.version,
       url: place ? routes.page(place) : routes.home,
       home: routes.home,
       current: other === edition,
-      has: !place || pageAt(target, place) !== undefined,
+      has: !slug || found !== undefined,
     };
   });
 }
@@ -130,7 +151,7 @@ export function absentFrom(editions: Edition[], site: Site) {
     const other = inLanguage(edition, site.language.code) ?? edition.sites[0];
     for (const from of [...other.rendered.keys(), ...other.borrowed.keys()]) {
       const slug = `${site.folder}${from.slice(other.folder.length)}`;
-      if (pageAt(site, slug) || absent.has(slug)) continue;
+      if (absent.has(slug) || counterpart(other, site, from)) continue;
       absent.set(slug, pageAt(other, from)?.title ?? slug);
     }
   }
@@ -151,8 +172,7 @@ export function canonicalOf(
   const { code } = borrowed?.language ?? site.language;
   const newest = inLanguage(latest, code);
   if (!slug) return (newest ?? site).routes.home;
-  const name = slug.slice(site.folder.length);
-  const current = newest && `${newest.folder}${name}`;
+  const current = newest && counterpart(site, newest, slug);
   if (current && newest.rendered.has(current))
     return newest.routes.page(current);
   const origin = borrowed ? (inLanguage(edition, code) ?? site) : site;

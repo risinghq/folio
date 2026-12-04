@@ -56,8 +56,8 @@ unless some of them fold.
 
 A page may open with YAML frontmatter. `title` stands in for a missing `#`
 heading, `description` for the first paragraph, and `authors` for the
-[people git names](#authors). `layout` picks the page's [layout](#layouts).
-Other keys are ignored.
+[people git names](#authors). `layout` picks the page's [layout](#layouts), and
+`aliases` keeps its [old addresses](#move-a-page). Other keys are ignored.
 
 ```md
 ---
@@ -84,6 +84,19 @@ A page looks like this one unless its frontmatter names another layout:
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | `wide`   | gives its islands, tables, code and cards the room of the right rail. Its contents fold into the top. Use it for a showcase.             |
 | `home`   | drops the sidebar and the contents, like [the home page](#the-home-page), and a line of links becomes buttons. Use it to open a section. |
+
+## Move a page
+
+When you rename or move a page, put its old path in `aliases`, without `.md`:
+
+```md
+---
+aliases: start, guide/install
+---
+```
+
+Each old address then opens the page, in every language, and the
+[version menu](versions.md) finds the page under its old name.
 
 ## Authors
 

@@ -5,11 +5,14 @@ import { unescape } from "node:querystring";
 
 import { imageSize } from "image-size";
 
+import { readAliases } from "./aliases.ts";
 import type { FileHistory } from "./checkout.ts";
+import { expandIncludes } from "./includes.ts";
 import type { Alternate } from "./layout.ts";
 import type { LinkContext } from "./links.ts";
+import { expandListings } from "./listings.ts";
 import { readManual, type PageEntry, type Section } from "./manual.ts";
-import { pageTitle, renderPage, type RenderedPage } from "./markdown.ts";
+import { pageHead, renderPage, type RenderedPage } from "./markdown.ts";
 import { repositoryFileUrl, type ResolvedOptions } from "./options.ts";
 import { routesFor, type Routes } from "./routes.ts";
 import { languageOf, type Language } from "./text.ts";
@@ -34,6 +37,8 @@ export interface Site {
   rendered: Map<string, RenderedPage>;
   /** The untranslated pages, by the slug each would have in this language. */
   borrowed: Map<string, Borrowed>;
+  /** The slug of the page each former address opens. */
+  aliases: Map<string, string>;
   /** Each manual page's markdown, by slug. */
   sources: Map<string, string>;
   /** The folder's `index.md`: the home page, when it exists. */
@@ -138,7 +143,7 @@ function readSections(dir: string, folder: string, docs: string): Section[] {
       read: (file) => read(file.slice(folder.length)),
       title: (slug, title) =>
         existsSync(join(dir, `${slug}.md`))
-          ? pageTitle(read(`${slug}.md`)) || title
+          ? pageHead(read(`${slug}.md`)).title || title
           : undefined,
     },
     folder,
@@ -169,6 +174,7 @@ interface Manual {
   sections: Section[];
   pages: PageEntry[];
   sources: Map<string, string>;
+  homeSource?: string;
 }
 
 async function readLanguage(
@@ -179,18 +185,37 @@ async function readLanguage(
 ): Promise<Manual> {
   const sections = readSections(dir, folder, options.docs);
   const pages = sections.flatMap((section) => section.pages);
-  const sources = await Promise.all(
-    pages.map(
-      async ({ slug }) =>
-        [slug, await readFile(join(dir, `${slug}.md`), "utf8")] as const,
+  // A file that a language's folder lacks is included from the docs folder.
+  const included = (file: string) => {
+    const path = [folder, ""]
+      .map((each) => join(dir, each, file))
+      .find(existsSync);
+    return path && readFileSync(path, "utf8");
+  };
+  const include = (slug: string, source: string) =>
+    expandIncludes(source, `${slug.slice(folder.length)}.md`, included);
+  const texts = new Map(
+    await Promise.all(
+      pages.map(async ({ slug }) => {
+        const source = await readFile(join(dir, `${slug}.md`), "utf8");
+        return [slug, include(slug, source)] as const;
+      }),
     ),
   );
+  const list = (slug: string, source: string) =>
+    expandListings(source, slug, folder, sections, texts);
+  const home = `${folder}index`;
+  const homeText = await readOptional(join(dir, `${home}.md`));
   return {
     language: languageOf(code, options.text),
     folder,
     sections,
     pages,
-    sources: new Map(sources),
+    sources: new Map(
+      [...texts].map(([slug, text]) => [slug, list(slug, text)]),
+    ),
+    homeSource:
+      homeText === undefined ? undefined : list(home, include(home, homeText)),
   };
 }
 
@@ -256,6 +281,7 @@ export async function loadSites(
     [...folders, ...versions],
     options.docs,
   );
+  const aliases = readAliases(manuals, [...folders, ...versions]);
   const missing = new Map(
     manuals.map((manual) => [manual, missingFrom(manual, manuals)]),
   );
@@ -277,7 +303,7 @@ export async function loadSites(
   };
 
   const load = async (manual: Manual): Promise<Site> => {
-    const { language, folder, sections, pages, sources } = manual;
+    const { language, folder, sections, pages, sources, homeSource } = manual;
     const routes = routesIn(folder);
     const links: LinkContext = {
       ...shared,
@@ -312,7 +338,6 @@ export async function loadSites(
         }),
       ),
     );
-    const homeSource = await readOptional(join(dir, folder, "index.md"));
     const home =
       homeSource === undefined
         ? undefined
@@ -337,6 +362,9 @@ export async function loadSites(
       pages,
       rendered,
       borrowed,
+      aliases: new Map(
+        [...aliases].map(([old, name]) => [`${folder}${old}`, folder + name]),
+      ),
       sources,
       home,
       homeSource,

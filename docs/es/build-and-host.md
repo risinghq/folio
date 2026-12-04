@@ -124,8 +124,8 @@ año de caché para `assets/` y Markdown para los agentes que lo piden. Si
 `package.json` no indica la dirección del sitio ni el repositorio, folio los
 toma de Vercel.
 
-Vercel clona solo los últimos commits, así que ahí las páginas no muestran la
-fecha de actualización.
+Vercel clona solo los últimos commits, así que ahí las páginas no muestran
+autores ni fecha de actualización.
 
 ## Cloudflare
 
