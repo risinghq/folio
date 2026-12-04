@@ -185,6 +185,7 @@ export async function renderPage(
 ): Promise<RenderedPage> {
   const { text: words = english.text } = context;
   const ids = new WeakMap<Tokens.Heading, string>();
+  const used = new Set<string>();
   const highlighted = new WeakMap<Tokens.Code, string>();
   const alerts = new WeakMap<Tokens.Blockquote, CalloutKind>();
   const headings: Heading[] = [];
@@ -194,6 +195,19 @@ export async function renderPage(
   const { fields, body } = splitFrontmatter(markdown);
   const layout = layoutOf(fields.layout);
   const actions = context.actions || layout === "home";
+
+  /** A heading's id, which no other heading of the page has. */
+  function headingId(heading: Tokens.Heading): string {
+    const known = ids.get(heading);
+    if (known !== undefined) return known;
+    // A heading can be all symbols, as `>` is.
+    const base = slugify(plain(heading.text)) || "section";
+    let id = base;
+    for (let count = 1; used.has(id); count++) id = `${base}-${count}`;
+    used.add(id);
+    ids.set(heading, id);
+    return id;
+  }
 
   /** Notes what a link needs the site to serve. */
   function track(href: string, target: LinkTarget): LinkTarget {
@@ -301,7 +315,7 @@ export async function renderPage(
       },
       heading(token: Tokens.Heading) {
         if (token.depth === 1) return "";
-        const id = ids.get(token) ?? slugify(plain(token.text));
+        const id = headingId(token);
         const inner = this.parser.parseInline(token.tokens);
         return `<h${token.depth} id="${id}"><a class="anchor" href="#${id}">${inner}</a></h${token.depth}>\n`;
       },
@@ -309,15 +323,11 @@ export async function renderPage(
   });
 
   const tokens = marked.lexer(body);
-  const used = new Map<string, number>();
+  // The page's own headings choose their ids before those inside a container.
   for (const token of tokens) {
     if (token.type !== "heading" || token.depth === 1) continue;
     const heading = token as Tokens.Heading;
-    const base = slugify(plain(heading.text));
-    const count = used.get(base) ?? 0;
-    used.set(base, count + 1);
-    const id = count === 0 ? base : `${base}-${count}`;
-    ids.set(heading, id);
+    const id = headingId(heading);
     if (heading.depth <= 3)
       headings.push({ id, title: plain(heading.text), depth: heading.depth });
   }

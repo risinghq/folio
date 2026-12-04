@@ -105,14 +105,18 @@ export function resolveLink(href: string, context: LinkContext): LinkTarget {
   return onSite(path, suffix, context);
 }
 
-/** What an image or another embedded file shows: an image of the docs folder, or a path of the site. */
+/**
+ * What an image or another embedded file shows: an image of the docs folder, or
+ * a path of the site. A path that starts with `/` is a public file unless the
+ * docs folder has it.
+ */
 export function resolveAsset(href: string, context: LinkContext): LinkTarget {
   const { path, suffix } = split(href);
   if (!path || external.test(href)) return { url: href };
-  const images = path.startsWith("/")
-    ? []
-    : places(path, context).filter((place) => docsFile.test(place));
-  const file = images.find(context.hasFile) ?? images[0];
+  const images = places(path, context).filter((place) => docsFile.test(place));
+  const file =
+    images.find(context.hasFile) ??
+    (path.startsWith("/") ? undefined : images[0]);
   if (file) return { url: `${context.fileUrl(file)}${suffix}`, file };
   return onSite(path, suffix, context);
 }

@@ -43,7 +43,9 @@ export function pageSections(page: RenderedPage, url: string): SearchSection[] {
   for (const part of parts) {
     const heading = /^<h([23]) id="([^"]+)">[\s\S]*?<\/h\1>/.exec(part);
     const id = heading?.[2];
-    const title = (id && titles.get(id)) || page.title;
+    const title = heading
+      ? (titles.get(id!) ?? visibleText(heading[0]))
+      : page.title;
     const trail =
       heading?.[1] === "3" && parent ? [page.title, parent] : [page.title];
     if (heading?.[1] === "2") parent = title;
@@ -67,7 +69,10 @@ export function pageSections(page: RenderedPage, url: string): SearchSection[] {
 export function searchIndex(site: Site): string {
   const search = new MiniSearch<SearchSection>(indexOptions);
   for (const [slug, page] of site.rendered) {
-    search.addAll(pageSections(page, site.routes.page(slug)));
+    for (const section of pageSections(page, site.routes.page(slug))) {
+      // A page's own HTML can repeat a heading's id. The address opens the first.
+      if (!search.has(section.id)) search.add(section);
+    }
   }
   return JSON.stringify(search);
 }

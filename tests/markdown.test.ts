@@ -41,6 +41,15 @@ describe("renderPage", () => {
     expect(page.html).toContain('<h2 id="options-1">');
   });
 
+  it("gives headings inside containers and headings of symbols their own ids", async () => {
+    const { html } = await renderPage(
+      "# T\n\n> ## Use\n\n## Use\n\n## `>`\n",
+      context,
+    );
+    const ids = [...html.matchAll(/<h2 id="([^"]*)"/g)].map(([, id]) => id);
+    expect(ids).toEqual(["use-1", "use", "section"]);
+  });
+
   it("routes page links and sends other .md links to the source", () => {
     expect(page.html).toContain('href="/base/docs/create-thing#options"');
     expect(page.html).toContain(

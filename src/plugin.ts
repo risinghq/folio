@@ -7,6 +7,7 @@ import type { Plugin, ResolvedConfig, Rolldown, ViteDevServer } from "vite";
 
 import { agentFiles } from "./agents.ts";
 import { redirectPage } from "./aliases.ts";
+import { renderCards } from "./cards.ts";
 import { readCheckout } from "./checkout.ts";
 import { creditsOf } from "./credits.ts";
 import { cacheHeaders, vercelRoutes, writeVercelOutput } from "./hosts.ts";
@@ -15,7 +16,6 @@ import { exportedIslands, missingIslands } from "./island-names.ts";
 import { absentPage, homePage, manualPage, notFoundPage } from "./layout.ts";
 import type { RenderedPage } from "./markdown.ts";
 import { markdownPath, pageRoute, prefersMarkdown } from "./negotiate.ts";
-import { renderCard } from "./og.ts";
 import {
   resolveOptions,
   type FolioOptions,
@@ -617,8 +617,9 @@ export function folio(input: FolioOptions = {}): Plugin {
           emit("robots.txt", robots(sites[0]));
         if (options.ogImage === undefined) {
           const drawn = sites.flatMap((site) => cards(options, site, mark));
-          const images = await Promise.all(
-            drawn.map(({ card }) => renderCard(card, accent.dark)),
+          const images = await renderCards(
+            drawn.map(({ card }) => card),
+            accent.dark,
           );
           drawn.forEach(({ path }, i) =>
             emit(path.slice(config.base.length), images[i]!),
