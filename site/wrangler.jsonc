@@ -3,6 +3,11 @@
   "name": "folio-site",
   "compatibility_date": "2026-11-01",
   "main": "./worker.ts",
+  "observability": {
+    "enabled": true,
+    "redact_query_string": true,
+    "issues": { "enabled": true },
+  },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
